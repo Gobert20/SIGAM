@@ -1,0 +1,145 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Maquinaria - Agrícola Santa Marta y Zúñiga SpA</title>
+    <meta name="description" content="Explora nuestro catálogo de maquinaria agrícola: tractores, arados, subsoladores, enfardadoras, sembradoras y camiones tolva. Consulta disponibilidad y precios a convenir por WhatsApp.">
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+    <!-- Hoja de estilos principal -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Librería de Íconos Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Menú de Navegación Fijo -->
+    <header class="navbar">
+        <div class="logo">
+            Santa Marta <span>& Zúñiga</span>
+        </div>
+        <nav id="nav-menu">
+            <ul>
+                <li><a href="index.html">Inicio</a></li>
+                <li><a href="maquinaria.html" class="active">Maquinaria</a></li>
+                <li><a href="nosotros.html">Sobre Nosotros</a></li>
+                <li>
+                    <a href="https://wa.me/56912345678?text=Hola,%20quisiera%20consultar%20por%20la%20disponibilidad%20de%20maquinaria" target="_blank" rel="noopener" class="btn-nav">
+                        <i class="fa-brands fa-whatsapp"></i> Contactar por WhatsApp
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <!-- Encabezado de la Sección -->
+    <section class="container">
+        <div class="header-seccion">
+            <h1>Catálogo de Maquinaria y Equipos</h1>
+            <p>Parque automotor y herramientas agrícolas de alta precisión sincronizados en tiempo real con la Base de Datos SIGAM. Tarifas a convenir según las características de tu predio.</p>
+        </div>
+
+        <!-- Botones de Categorías de Servicios (Filtros dinámicos) -->
+        <div class="categorias-grid">
+            <button class="btn-categoria active" data-filter="todas">
+                <i class="fa-solid fa-border-all"></i> Todas
+            </button>
+            <button class="btn-categoria" data-filter="suelo">
+                <i class="fa-solid fa-tractor"></i> Movimiento de Suelo
+            </button>
+            <button class="btn-categoria" data-filter="forrajes">
+                <i class="fa-solid fa-wheat-awn"></i> Forrajes
+            </button>
+            <button class="btn-categoria" data-filter="siembra">
+                <i class="fa-solid fa-seedling"></i> Siembra
+            </button>
+            <button class="btn-categoria" data-filter="traslado">
+                <i class="fa-solid fa-truck-ramp-box"></i> Traslado de Cosecha
+            </button>
+        </div>
+
+        <!-- Grilla Dinámica de Tarjetas de Maquinaria desde la Base de Datos -->
+        <div class="grid-catalogo" id="grid-maquinarias">
+            <div style="text-align:center; grid-column: 1 / -1; padding: 40px;">
+                <i class="fa-solid fa-spinner fa-spin fa-2x"></i>
+                <p style="margin-top: 10px;">Cargando catálogo actualizado desde la Base de Datos...</p>
+            </div>
+        </div>
+    </section>
+    <!-- Modal Vista Rápida Tipo Marketplace -->
+    <div id="modal-marketplace" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-maq-titulo">
+        <div class="modal-marketplace-dialog">
+            <button class="modal-close-btn" id="btn-cerrar-marketplace" aria-label="Cerrar ventana">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div id="modal-marketplace-body">
+                <!-- Se llena dinámicamente con JavaScript -->
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Banner directo a WhatsApp -->
+    <section class="container" style="text-align: center; padding: 3rem 1rem;">
+        <div class="header-seccion">
+            <h2>¿Buscas un Implemento o Faena a Medida?</h2>
+            <p>Conversa directamente con nosotros para evaluar la disponibilidad y acordar la tarifa más conveniente para tu terreno.</p>
+            <a href="https://wa.me/56912345678?text=Hola,%20quisiera%20consultar%20por%20maquinaria%20agr%C3%ADcola" target="_blank" rel="noopener" class="btn-primary" style="display:inline-flex; align-items:center; gap:10px; background:#25d366; text-decoration:none;">
+                <i class="fa-brands fa-whatsapp"></i> Hablar por WhatsApp
+            </a>
+        </div>
+    </section>
+
+    <!-- Botón Flotante de WhatsApp -->
+    <a href="https://wa.me/56912345678?text=Hola,%20quisiera%20consultar%20por%20sus%20servicios" target="_blank" rel="noopener" class="wsp-float" aria-label="Contacto WhatsApp">
+        <i class="fa-brands fa-whatsapp"></i>
+    </a>
+
+    <!-- Pie de página -->
+        <!-- Pie de página institucional enriquecido -->
+    <footer style="background: #111827; color: #d1d5db; padding: 40px 20px 20px; border-top: 4px solid #2e7d32;">
+        <div style="max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 30px; margin-bottom: 30px;">
+            <div>
+                <h3 style="color: #ffffff; font-size: 1.15rem; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-tractor" style="color: #4ade80;"></i> Agrícola Santa Marta & Zúñiga SpA
+                </h3>
+                <p style="font-size: 0.9rem; line-height: 1.6; color: #9ca3af;">
+                    Especialistas en mecanización agrícola, movimiento de suelo, siembra de precisión, confección de heno/forrajes y logística de cosecha.
+                </p>
+                <p style="font-size: 0.85rem; color: #6b7280; margin-top: 10px;">
+                    <strong>RUT:</strong> 77.892.415-K | Región del Biobío, Chile
+                </p>
+            </div>
+            <div>
+                <h4 style="color: #ffffff; font-size: 1rem; margin-bottom: 15px;">Contacto Directo</h4>
+                <ul style="list-style: none; padding: 0; margin: 0; font-size: 0.9rem; line-height: 2;">
+                    <li><i class="fa-brands fa-whatsapp" style="color: #25d366; width: 20px;"></i> <strong>WhatsApp:</strong> +56 9 1234 5678</li>
+                    <li><i class="fa-solid fa-phone" style="color: #60a5fa; width: 20px;"></i> <strong>Teléfono Oficina:</strong> +56 43 252 1100</li>
+                    <li><i class="fa-solid fa-envelope" style="color: #f59e0b; width: 20px;"></i> <strong>Correo:</strong> contacto@agricolasantamarta.cl</li>
+                </ul>
+            </div>
+            <div>
+                <h4 style="color: #ffffff; font-size: 1rem; margin-bottom: 15px;">Cobertura Operativa</h4>
+                <p style="font-size: 0.9rem; line-height: 1.6; color: #9ca3af;">
+                    Operamos con maquinaria en terreno en:
+                </p>
+                <p style="font-size: 0.85rem; color: #e5e7eb; margin-top: 8px;">
+                    <i class="fa-solid fa-location-dot" style="color: #ef4444;"></i> Los Ángeles, Mulchén, Santa Bárbara, Negrete, Collipulli y comunas aledañas.
+                </p>
+            </div>
+        </div>
+        <div style="border-top: 1px solid #374151; padding-top: 20px; text-align: center; font-size: 0.85rem; color: #9ca3af;">
+            <p>&copy; 2026 Agrícola Santa Marta y Zúñiga SpA - Sistema SIGAM | Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <!-- Archivo JS para Filtros y Conexión Backend -->
+    <script src="app.js"></script>
+</body>
+</html>
+
+

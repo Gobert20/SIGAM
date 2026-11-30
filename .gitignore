@@ -1,0 +1,42 @@
+# Dependencias Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Base de datos SQLite local (se genera automáticamente)
+backend/agricola.db
+backend/agricola.db-shm
+backend/agricola.db-wal
+
+# Variables de entorno con credenciales
+.env
+.env.local
+.env.production
+
+# Backups y temporales
+*.bak
+*.bak2
+*.bak3
+temp_*.js
+backend/fix_*.js
+backend/check_*.js
+backend/restaurar_*.js
+backend/ejecutar_*.js
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDEs
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# Logs
+*.log
+logs/

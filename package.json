@@ -1,0 +1,22 @@
+{
+  "name": "servicios-agricolas-sigam",
+  "version": "1.0.0",
+  "description": "Sistema de Gestión Agrícola y Catálogo en Línea con Base de Datos SQLite",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "init-db": "node backend/database.js"
+  },
+  "keywords": [
+    "agricola",
+    "sigam",
+    "sqlite",
+    "nodejs",
+    "tesis"
+  ],
+  "author": "Agrícola Santa Marta y Zúñiga SpA",
+  "license": "ISC",
+  "dependencies": {
+    "mysql2": "^3.24.6"
+  }
+}

@@ -1,0 +1,121 @@
+================================================================================
+BITACORA DE CAMBIOS Y OPTIMIZACIONES DEL SISTEMA SIGAM
+EMPRESA: AGRICOLA SANTA MARTA & ZUÑIGA SpA
+FECHA: 23 de Noviembre de 2026
+PROYECTO: C:\Users\molin\OneDrive\Documentos\servicios-agricolas
+================================================================================
+
+Este documento consolida todas las intervenciones tecnicas, mejoras visuales,
+seguridad, migraciones de base de datos y correcciones implementadas durante la jornada.
+
+--------------------------------------------------------------------------------
+1. MIGRACION Y ARQUITECTURA DE BASES DE DATOS (SQL SERVER -> SQLITE -> MYSQL)
+--------------------------------------------------------------------------------
+- Traspaso inicial desde volcado SQL Server (sigam_agricola_sqlserver.sql) a SQLite
+  local (backend/agricola.db) estructurando 17 tablas normalizadas.
+- Resolucion del bloqueo por OneDrive en SQLite: Se configuro modo WAL (Write-Ahead
+  Logging) con busy_timeout=5000 y synchronous=NORMAL para eliminar fallos de bloqueo.
+- Migracion integral a base de datos MySQL / MariaDB (localhost:3306, BD: servicios_agricolas):
+  * Generacion del script SQL estructurado: servicios_agricolas_mysql.sql.
+  * Creacion y ejecucion del script de importacion automatica: backend/migrar_sqlite_a_mysql.js.
+  * Migracion de 62 registros historicos en tablas maestras (maquinarias, faenas,
+    operadores, clientes, mantenciones, cotizaciones, costos, categorias, servicios).
+- Bateria de Pruebas de Integracion y Rendimiento (backend/ejecutar_bateria_pruebas.js):
+  * Ejecucion del script automatizado probar_mysql.bat con 8/8 pruebas exitosas (100% pass):
+    1. Prueba de conexion a MySQL/MariaDB.
+    2. Conexiones cruzadas (Cross-Database JOIN) con tabla externa pruebadb.telemetria_gps_maquinaria.
+    3. Integridad referencial (bloqueo ante violaciones de Foreign Key - Error 1452).
+    4. Transaccionalidad ACID (Commit y Rollback verificados ante fallos simulados).
+    5. Seguridad contra Inyecciones SQL (SQLi) mediante Sentencias Preparadas (Prepared Statements).
+    6. Paridad de datos 100% exacta entre motor SQLite y MySQL.
+    7. Auditoria de finanzas, margenes y costos del dueño (ganancia neta de $4.997.035).
+    8. Ciclo de vida de maquinaria y horometros (Disponible -> En Terreno -> Disponible).
+
+--------------------------------------------------------------------------------
+2. AUDITORIA DE SEGURIDAD GENERAL Y BLINDAJE
+--------------------------------------------------------------------------------
+- Blindaje contra Inyeccion SQL (SQLi):
+  * Parametrizacion estricta con prepared statements (?) en todos los endpoints de server.js
+    (faenas, cotizaciones, maquinarias, mantenciones, operadores, clientes y reportes).
+- Seguridad de Acceso e Intranet:
+  * Hasheo criptografico de contraseñas de usuarios usando scrypt nativo con salt criptografico
+    aleatorio para evitar robo de credenciales o ataques de diccionario.
+- Proteccion contra XSS Almacenado (Cross-Site Scripting):
+  * Sanitizacion activa con escapeHtml() en app.js y admin.html para neutralizar inyeccion
+    de tags HTML/scripts maliciosos en campos abiertos (clientes, observaciones, direcciones).
+- Validacion de Reglas de Negocio en Backend:
+  * Bloqueo de inicio de faena si la maquinaria ya esta activa ("En Terreno").
+  * Bloqueo de operador si su licencia de conducir esta vencida respecto a la fecha actual.
+  * Validacion de consistencia fisica de horometros (horometro_final >= horometro_inicial).
+
+--------------------------------------------------------------------------------
+3. MEJORAS DE LA INTRANET Y GESTION DE IMAGENES
+--------------------------------------------------------------------------------
+- Actualizacion de imagenes de maquinaria directamente desde la Intranet:
+  * Implementacion del endpoint POST /api/upload-imagen con soporte multiparte y conversion
+    segura de nombres de archivo para guardado local en /frontend/img/uploads/.
+  * Endpoint GET /api/galeria-local para listar fotografias existentes del servidor.
+  * Interfaz modal interactiva en admin.html para previsualizar, subir nuevas imagenes
+    desde el computador o seleccionar tomas de la galeria local con un solo clic.
+
+--------------------------------------------------------------------------------
+4. EXPERIENCIA DE USUARIO, FRONTEND Y NAVEGABILIDAD
+--------------------------------------------------------------------------------
+- Enlace al Inicio desde el Logo / Titulo Superior:
+  * El logo superior izquierdo en todas las paginas (index.html, maquinaria.html,
+    forrajes.html, preparacion-suelo.html, servicio-siembra.html, transporte.html,
+    nosotros.html, login.html y admin.html) ahora redirige limpiamente a la pagina principal.
+- Correccion de Color e Integridad del Titulo de la Marca:
+  * Eliminado el problema donde el enlace se ponia de color negro por la pseudoclase :visited
+    del navegador. Se blindaron los estilos en styles.css con especificidad alta y color blanco
+    permanente (#ffffff) junto al acento turquesa (#2ec4b6).
+  * Se corrigio la duplicacion del texto en el header, unificando la cabecera en un unico bloque:
+    [Icono Espiga Turquesa] Agrícola Santa Marta & Zúñiga SpA.
+- Creacion del Logotipo de Pestaña del Navegador (Favicon Completo):
+  * Se diseño y compilaron los recursos de identidad para el navegador:
+    1. frontend/favicon.ico: Multi-icono nativo para Windows/Desktop (16x16, 32x32, 48x48, 64x64 px).
+    2. frontend/favicon-32x32.png: Version de alta definicion PNG.
+    3. frontend/favicon.svg: Vector corporativo adaptable.
+  * Muestra el isotipo oficial: insignia verde bosque (#0b2b1a) con silueta de tractor (#2ec4b6)
+    y espiga dorada (#ff9f1c).
+  * Integrado con tipos MIME reconocidos en el backend (image/x-icon, image/png, image/svg+xml).
+
+--------------------------------------------------------------------------------
+5. HERO / BANNER PRINCIPAL: CARRUSEL PANORAMICO CONTINUO
+--------------------------------------------------------------------------------
+- Se reemplazo el mosaico estatico del cartel "Soluciones Agrícolas de Alta Precisión"
+  por una cinta rotativa panoramica horizontal (@keyframes rotacionHeroHorizontal) de bucle
+  infinito ultra suave.
+- Ritmo de movimiento pausado y relajante (duracion ajustada a 85 segundos).
+- Enriquecimiento escenico: Se alternaron fotografias reales de la flota en terreno con
+  hermosas tomas decorativas del campo y la agricultura:
+  1. Trigo y cosecha dorada al atardecer
+  2. Siembra de precision con tractores en espera
+  3. Valles agricolas y colinas del Biobio
+  4. Rotoenfardadora Kuhn y embolado de bolos
+  5. Surcos de tierra fertil arada
+  6. Corte y segado de pasturas/alfalfa
+  7. Fardos tradicionales secados al sol
+  8. Tolva Gaspardo y fertilizacion tecnica
+  9. Germinacion y brotes tiernos en crecimiento
+  10. Logistica pesada de traslado en cama baja
+  11. Riego tecnificado en campos verdes
+  12. Ensilaje nutritivo en bolos hermeticos
+- Pausa automatica de la rotacion al posar el puntero (hover) para apreciar los detalles.
+
+--------------------------------------------------------------------------------
+6. AUDITORIA DEL FORMULARIO DE SOLICITUD DE FAENAS WEB
+--------------------------------------------------------------------------------
+- Verificacion de consistencia en el selector "Tipo de Servicio Requerido":
+  * Filtrado estricto a las 4 categorias primarias solicitadas por los clientes:
+    1. Movimiento de Suelo
+    2. Siembra
+    3. Heno y Forrajes
+    4. Transporte
+- Conectividad end-to-end verificada con exito:
+  * Envio de solicitudes desde el formulario web con calculo de tarifas estimadas segun superficie.
+  * Generacion automatica de folios unicos correlativos (ej: COT-2026-0007).
+  * Reflejo instantaneo en la tabla de cotizaciones pendientes de la Intranet SIGAM.
+================================================================================
+ESTADO DEL PROYECTO: Operativo, seguro y 100% verificado.
+================================================================================

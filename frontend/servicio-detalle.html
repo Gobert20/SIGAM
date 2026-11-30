@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detalle de Servicio | Agrícola Santa Marta y Zúñiga SpA</title>
+    
+    <!-- Hoja de estilos principal -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Librería de Íconos Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Menú de Navegación Fijo -->
+    <header class="navbar">
+        <div class="logo">
+            Santa Marta <span>& Zúñiga</span>
+        </div>
+        <nav id="nav-menu">
+            <ul>
+                <li><a href="index.html">Inicio</a></li>
+                <li><a href="maquinaria.html">Maquinaria</a></li>
+                <li><a href="nosotros.html">Sobre Nosotros</a></li>
+                <li>
+                    <a id="btn-wsp-nav" href="https://wa.me/56912345678" target="_blank" class="btn-nav">
+                        <i class="fa-brands fa-whatsapp"></i> Contactar por WhatsApp
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <!-- Encabezado / Banner del Servicio -->
+    <section class="hero-servicio">
+        <div class="hero-servicio-content">
+            <a href="index.html#servicios" class="link-volver"><i class="fa-solid fa-arrow-left"></i> Volver a Servicios</a>
+            <h1 id="serv-titulo"><i class="fa-solid fa-tractor" id="serv-icono"></i> Cargando servicio...</h1>
+            <p id="serv-subtitulo"></p>
+        </div>
+    </section>
+
+    <!-- Descripción Detallada del Trabajo -->
+    <section class="container" style="padding-top: 35px; padding-bottom: 40px;">
+        <div class="detalle-servicio-grid">
+            <div class="detalle-texto" style="background:#ffffff; padding: 30px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px;">
+                    <h2 style="margin: 0; color: #1e3a29; font-size: 1.4rem;">
+                        <i class="fa-solid fa-circle-info" style="color: #2ec4b6;"></i> Ficha Técnica y Descripción de la Faena
+                    </h2>
+                    <span id="serv-unidad-badge" style="font-size: 0.85rem; font-weight: 700; background: #e8f5e9; color: #2e7d32; padding: 6px 12px; border-radius: 20px;">
+                        Unidad: Hectáreas
+                    </span>
+                </div>
+                
+                <div id="serv-descripcion-box" style="font-size: 1.05rem; line-height: 1.8; color: #334155; white-space: pre-line;">
+                    <!-- Se inyecta exclusivamente desde la base de datos -->
+                </div>
+
+                <div style="margin-top: 30px; padding: 18px; background: #f8fafc; border-radius: 10px; border: 1px solid #cbd5e1;">
+                    <h4 style="margin: 0 0 8px 0; color: #0f172a;"><i class="fa-solid fa-shield-halved" style="color: #0284c7;"></i> Garantía Operativa SIGAM</h4>
+                    <p style="margin: 0; font-size: 0.9rem; color: #64748b; line-height: 1.5;">
+                        Todas nuestras labores son ejecutadas con operadores calificados (Licencia Clase D vigente) y maquinaria con mantenimiento al día para asegurar la continuidad de la faena en tu predio.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tarjeta Directa de Cotización -->
+            <div class="tarjeta-resumen-servicio" style="background: #ffffff; padding: 30px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 4px 15px rgba(0,0,0,0.03); height: fit-content;">
+                <h3 style="color: #1e3a29; margin-top: 0;"><i class="fa-solid fa-handshake" style="color:#25d366;"></i> Trato Directo</h3>
+                <p style="margin-bottom: 1.2rem; color: #555; font-size: 0.95rem; line-height: 1.6;">
+                    Cada predio cuenta con particularidades topográficas, tipo de suelo y distancia logística. Conversa con nuestro equipo para definir el plan de faena y acordar el precio más conveniente.
+                </p>
+                <div style="margin-bottom: 20px; padding: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;">
+                    <span style="font-size: 0.85rem; color: #166534; font-weight: 600; display:block;">Tarifa Referencial:</span>
+                    <strong id="serv-tarifa-display" style="font-size: 1.25rem; color: #15803d;">Tarifa a convenir</strong>
+                </div>
+                <a id="btn-wsp-servicio" href="#" target="_blank" class="btn-primary btn-full" style="text-decoration: none; text-align: center; background: #25d366; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 14px;">
+                    <i class="fa-brands fa-whatsapp fa-lg"></i> Conversar por WhatsApp
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer Institucional -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-columna">
+                <div class="footer-logo">Santa Marta <span>& Zúñiga</span> SpA</div>
+                <p class="footer-desc">Empresa dedicada a la prestación de servicios agrícolas integrales y arriendo de maquinaria en la Región del Biobío.</p>
+                <p class="footer-rut"><i class="fa-solid fa-id-card"></i> <strong>RUT:</strong> 77.892.415-K</p>
+            </div>
+            <div class="footer-columna">
+                <h4>Navegación</h4>
+                <ul class="footer-links">
+                    <li><a href="index.html">Inicio</a></li>
+                    <li><a href="maquinaria.html">Catálogo de Maquinarias</a></li>
+                    <li><a href="nosotros.html">Sobre Nosotros</a></li>
+                </ul>
+            </div>
+            <div class="footer-columna">
+                <h4>Contacto y Ubicación</h4>
+                <p><i class="fa-solid fa-location-dot"></i> Los Ángeles, Región del Biobío, Chile</p>
+                <p><i class="fa-solid fa-phone"></i> +56 9 1234 5678</p>
+                <p><i class="fa-brands fa-whatsapp"></i> <a href="https://wa.me/56912345678" target="_blank">Contactar WhatsApp</a></p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Agrícola Santa Marta y Zúñiga SpA - Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <script>
+        function escapeHtml(text) {
+            if (!text && text !== 0) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const params = new URLSearchParams(window.location.search);
+            const servId = params.get('id');
+
+            if (!servId) {
+                document.getElementById('serv-titulo').innerText = 'Servicio no especificado';
+                document.getElementById('serv-descripcion-box').innerHTML = '<p style="color:#ef4444;">Por favor, seleccione un servicio válido desde el catálogo.</p>';
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/servicios/${encodeURIComponent(servId)}?t=${Date.now()}`);
+                if (!res.ok) {
+                    throw new Error('Servicio no encontrado');
+                }
+                const json = await res.json();
+                const s = json.data;
+
+                // Asignar título e ícono
+                const iconClass = s.icono || 'fa-tractor';
+                document.getElementById('serv-titulo').innerHTML = `<i class="fa-solid ${escapeHtml(iconClass)}"></i> ${escapeHtml(s.nombre)}`;
+                document.title = `${s.nombre} | Agrícola Santa Marta y Zúñiga SpA`;
+
+                // Badge de unidad
+                document.getElementById('serv-unidad-badge').innerText = `Unidad: ${s.unidad || 'Hectáreas'}`;
+
+                // Tarifa
+                if (s.tarifa_estimada && s.tarifa_estimada > 0) {
+                    document.getElementById('serv-tarifa-display').innerText = `$${s.tarifa_estimada.toLocaleString('es-CL')} / ${s.unidad || 'ha'}`;
+                } else {
+                    document.getElementById('serv-tarifa-display').innerText = 'Tarifa a convenir según predio';
+                }
+
+                // Descripción exclusiva de la base de datos (sin textos hardcodeados de otros servicios)
+                const descBox = document.getElementById('serv-descripcion-box');
+                if (s.descripcion && s.descripcion.trim()) {
+                    descBox.innerHTML = `<p>${escapeHtml(s.descripcion)}</p>`;
+                } else {
+                    descBox.innerHTML = '<p style="color:#64748b; font-style:italic;">Descripción pendiente de configuración por parte de la administración.</p>';
+                }
+
+                // Configurar enlace de WhatsApp para este servicio específico
+                const msg = `Hola Agrícola Santa Marta y Zúñiga, quisiera consultar por el servicio: ${s.nombre} (Unidad: ${s.unidad}). Me gustaría evaluar condiciones y presupuesto para mi predio.`;
+                const wspUrl = `https://wa.me/56912345678?text=${encodeURIComponent(msg)}`;
+                const btnWsp = document.getElementById('btn-wsp-servicio');
+                if (btnWsp) btnWsp.href = wspUrl;
+                const btnWspNav = document.getElementById('btn-wsp-nav');
+                if (btnWspNav) btnWspNav.href = wspUrl;
+
+            } catch (err) {
+                document.getElementById('serv-titulo').innerText = 'Servicio no encontrado';
+                document.getElementById('serv-descripcion-box').innerHTML = '<p style="color:#ef4444;">El servicio solicitado no existe o fue retirado del sistema.</p>';
+            }
+        });
+    </script>
+</body>
+</html>
