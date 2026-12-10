@@ -15,20 +15,32 @@ let activeEngine = 'sqlite';
 
 if (mysql) {
   try {
-    mysqlPool = mysql.createPool({
-      host: process.env.DB_HOST || 'localhost',
-      port: Number(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || 'root',
-      password: process.env.DB_PASSWORD || '',
-      database: process.env.DB_NAME || 'servicios_agricolas',
-      waitForConnections: true,
-      connectionLimit: 10,
-      queueLimit: 0,
-      enableKeepAlive: true,
-      keepAliveInitialDelay: 0,
-      multipleStatements: true,
-      connectTimeout: 10000
-    });
+    const dbUri = process.env.MYSQL_URL || process.env.DATABASE_URL;
+    if (dbUri) {
+      mysqlPool = mysql.createPool({
+        uri: dbUri,
+        waitForConnections: true,
+        connectionLimit: 10,
+        queueLimit: 0,
+        multipleStatements: true,
+        connectTimeout: 10000
+      });
+    } else {
+      mysqlPool = mysql.createPool({
+        host: process.env.DB_HOST || 'localhost',
+        port: Number(process.env.DB_PORT) || 3306,
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASSWORD || '',
+        database: process.env.DB_NAME || 'servicios_agricolas',
+        waitForConnections: true,
+        connectionLimit: 10,
+        queueLimit: 0,
+        enableKeepAlive: true,
+        keepAliveInitialDelay: 0,
+        multipleStatements: true,
+        connectTimeout: 10000
+      });
+    }
   } catch (err) {
     mysqlPool = null;
   }
