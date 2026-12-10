@@ -546,7 +546,7 @@
                 <li class="sidebar-nav-item">
                     <a href="#seccion-cierre-faenas" class="sidebar-nav-link" onclick="navegarSeccion(this, 'seccion-cierre-faenas')">
                         <i class="fa-solid fa-clock-rotate-left"></i>
-                        <span>Control Horómetros</span>
+                        <span>Control y Cierre Faenas</span>
                     </a>
                 </li>
             </ul>
@@ -932,7 +932,7 @@
 
         <div class="admin-section" id="seccion-cierre-faenas" style="border: 2px solid #f59e0b;">
             <div class="admin-section-header">
-                <h2><i class="fa-solid fa-clock-rotate-left" style="color: #f59e0b;"></i> Registro Diario de Horómetro y Cierre Operativo de Faena</h2>
+                <h2><i class="fa-solid fa-clock-rotate-left" style="color: #f59e0b;"></i> Control y Cierre Operativo de Faena</h2>
                 <button class="btn-secondary" onclick="cargarFaenasOperativas()" style="padding: 8px 14px; font-size: 0.85rem;">
                     <i class="fa-solid fa-arrows-rotate"></i> Actualizar Faenas Activas
                 </button>
@@ -2077,7 +2077,7 @@
                         <div style="display:flex; justify-content:space-around; text-align:center;">
                             <div>
                                 <small style="color:#64748b; display:block; text-transform:uppercase;">Horómetro Inicial</small>
-                                <span style="font-size:1.4rem; font-weight:800; color:#0f172a;">${f.horometro_inicial.toFixed(1)} hrs</span>
+                                <span style="font-size:1.4rem; font-weight:800; color:#0f172a;">${Number(f.horometro_inicial || 0).toFixed(1)} hrs</span>
                             </div>
                             <div>
                                 <small style="color:#64748b; display:block; text-transform:uppercase;">Horómetro Final</small>
@@ -2651,7 +2651,7 @@
             contenedor.innerHTML = faenas.map(f => {
                 const isEnEjecucion = f.estado === 'En Ejecución';
                 const badgeColor = isEnEjecucion ? '#f59e0b' : '#10b981';
-                const sugeridoFinal = isEnEjecucion ? (f.horometro_inicial + 8.5).toFixed(1) : f.horometro_final;
+                const sugeridoFinal = isEnEjecucion ? (Number(f.horometro_inicial || 0) + 8.5).toFixed(1) : f.horometro_final;
 
                 return `
                     <div style="background:#ffffff; border:1.5px solid ${isEnEjecucion ? '#f59e0b' : '#e2e8f0'}; border-radius:14px; padding:22px; margin-bottom:20px; box-shadow:0 4px 12px rgba(0,0,0,0.03);">
@@ -2709,7 +2709,7 @@
                                     </div>
                                     <div>
                                         <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:700;">Horómetro Inicial (Hrs Motor)</div>
-                                        <div style="font-size:1.6rem; font-weight:800; color:#0f172a;">${f.horometro_inicial.toFixed(1)} <span style="font-size:0.9rem; font-weight:600; color:#64748b;">hrs</span></div>
+                                        <div style="font-size:1.6rem; font-weight:800; color:#0f172a;">${Number(f.horometro_inicial || 0).toFixed(1)} <span style="font-size:0.9rem; font-weight:600; color:#64748b;">hrs</span></div>
                                     </div>
                                 </div>
 
@@ -2910,11 +2910,28 @@
                         <td>${escapeHtml(m.proveedor_nombre || 'Taller Interno')}</td>
                         <td>${m.descripcion}</td>
                         <td><strong>${(m.costo_estimado || 0).toLocaleString('es-CL')}</strong></td>
-                        <td><span class="badge-status ${m.estado === 'Realizada' ? 'status-aprobado' : 'status-pendiente'}">${m.estado}</span></td>
+                        <td><span class="badge-status ${m.estado === 'Realizada' ? 'status-aprobado' : 'status-pendiente'}">${escapeHtml(m.estado)}</span> ${m.estado === 'Programada' ? `<button type="button" onclick="finalizarMantencionAdmin(${m.id})" style="margin-left:6px; padding:3px 8px; font-size:0.75rem; background:#16a34a; color:#fff; border:none; border-radius:4px; cursor:pointer;"><i class="fa-solid fa-check"></i> Finalizar</button>` : ''}</td>
                     </tr>
                 `;
             }).join('');
         }
+
+        window.finalizarMantencionAdmin = async function(id) {
+            if (!confirm('¿Confirmar cierre de esta mantención y liberar la maquinaria a Disponible?')) return;
+            try {
+                const res = await fetch('/api/mantenciones/' + id + '/finalizar', { method: 'PUT' });
+                const data = await res.json();
+                if (data.ok) {
+                    alert(data.message || 'Mantención finalizada.');
+                    if (typeof window.cargarMantencionesAdmin === 'function') window.cargarMantencionesAdmin();
+                    if (typeof window.cargarMaquinariasAdmin === 'function') window.cargarMaquinariasAdmin();
+                } else {
+                    alert('Error: ' + (data.error || 'No se pudo finalizar.'));
+                }
+            } catch (err) {
+                alert('Error de conexión al finalizar mantención.');
+            }
+        };
 
         // Escuchador de envío del formulario de Nuevo Cliente
         document.addEventListener('DOMContentLoaded', () => {

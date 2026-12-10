@@ -1159,16 +1159,42 @@ const server = http.createServer(async (req, res) => {
       if (!maquinaria_id || !tipo || !fecha_programada || !descripcion) {
         return sendJson(res, 400, { ok: false, error: 'Maquinaria, tipo, fecha programada y descripción son obligatorios.' });
       }
-      const stmt = await db.prepare(`
-        INSERT INTO mantenciones (maquinaria_id, proveedor_id, tipo, fecha_programada, descripcion, costo_estimado, estado, observaciones)
-        VALUES (?, ?, ?, ?, ?, ?, 'Programada', ?)
-      `);
-      const info = await stmt.run(Number(maquinaria_id), proveedor_id ? Number(proveedor_id) : null, tipo, fecha_programada, descripcion, parseInt(costo_estimado) || 0, observaciones || '');
-      
-      // Pasar maquinaria a estado 'Mantenimiento'
-      await db.prepare("UPDATE maquinarias SET estado = 'Mantenimiento' WHERE id = ?").run(Number(maquinaria_id));
-
+      const tiposValidos = ['Preventiva', 'Correctiva', 'Reactiva'];
+      if (!tiposValidos.includes(tipo)) {
+        return sendJson(res, 400, { ok: false, error: 'Tipo de mantención no válido. Use Preventiva, Correctiva o Reactiva.' });
+      }
+      const maq = await db.prepare('SELECT id, estado FROM maquinarias WHERE id = ?').get(Number(maquinaria_id));
+      if (!maq || maq.estado === 'De Baja') {
+        return sendJson(res, 400, { ok: false, error: 'La maquinaria seleccionada no existe o se encuentra De Baja.' });
+      }
+      const info = await db.transaction(async (tx) => {
+        const resIns = await tx.run(`
+          INSERT INTO mantenciones (maquinaria_id, proveedor_id, tipo, fecha_programada, descripcion, costo_estimado, estado, observaciones)
+          VALUES (?, ?, ?, ?, ?, ?, 'Programada', ?)
+        `, [Number(maquinaria_id), proveedor_id ? Number(proveedor_id) : null, tipo, fecha_programada, descripcion, parseInt(costo_estimado) || 0, observaciones || '']);
+        await tx.run("UPDATE maquinarias SET estado = 'Mantenimiento' WHERE id = ?", [Number(maquinaria_id)]);
+        return resIns;
+      });
       return sendJson(res, 201, { ok: true, id: info.lastInsertRowid, message: 'Orden de mantenimiento registrada.' });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  // PUT /api/mantenciones/:id/finalizar (Cerrar orden de mantención y liberar maquinaria)
+  const matchMaintFin = pathname.match(/^\/api\/mantenciones\/(\d+)\/finalizar$/);
+  if (method === 'PUT' && matchMaintFin) {
+    try {
+      const maintId = parseInt(matchMaintFin[1]);
+      const maint = await db.prepare('SELECT * FROM mantenciones WHERE id = ?').get(maintId);
+      if (!maint) return sendJson(res, 404, { ok: false, error: 'Orden de mantención no encontrada.' });
+      const hoy = new Date().toISOString().split('T')[0];
+      await db.transaction(async (tx) => {
+        await tx.run("UPDATE mantenciones SET estado = 'Realizada', fecha_realizada = ? WHERE id = ?", [hoy, maintId]);
+        await tx.run("UPDATE maquinarias SET estado = 'Disponible' WHERE id = ? AND estado != 'De Baja'", [maint.maquinaria_id]);
+        await tx.run('UPDATE detalle_maquinaria SET ultima_mantencion = ? WHERE maquinaria_id = ?', [hoy, maint.maquinaria_id]);
+      });
+      return sendJson(res, 200, { ok: true, message: 'Mantención finalizada. Maquinaria disponible.' });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
@@ -1322,6 +1348,24 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
+  }
+
+  if (method === 'GET' && pathname === '/api/auth/me') {
+    const authHeader = req.headers['authorization'] || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const session = token ? activeTokens.get(token) : null;
+    if (!session || session.expiresAt < Date.now()) {
+      if (token) activeTokens.delete(token);
+      return sendJson(res, 401, { ok: false, error: 'Sesión inválida o expirada.' });
+    }
+    return sendJson(res, 200, { ok: true, usuario: { id: session.id, username: session.username, rol: session.rol } });
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/logout') {
+    const authHeader = req.headers['authorization'] || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (token) activeTokens.delete(token);
+    return sendJson(res, 200, { ok: true, message: 'Sesión cerrada.' });
   }
 
   // --- ESTADÍSTICAS & KPIS AVANZADOS ---
