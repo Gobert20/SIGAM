@@ -2182,7 +2182,7 @@
                                 <td style="text-align:center;">
                                     <img src="${escapeHtml(m.imagen_url || 'img/siembra_tractores_espera.jpg')}" style="width:55px; height:40px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1; cursor:pointer;" onclick="abrirModalImagenMaquinaria(${m.id}, '${safeNombre}', '${safeImg}')" title="Clic para cambiar foto" onerror="this.onerror=null; this.src='img/siembra_tractores_espera.jpg';">
                                 </td>
-                                <td><code style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-weight:700; color:#0f172a;">${escapeHtml(m.codigo_interno || 'TRAC-0' + m.id)}</code><br><small style="color:#64748b;">${escapeHtml(m.patente || 'N/A')}</small></td>
+                                <td><code style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-weight:700; color:#0f172a;">${escapeHtml(m.patente || 'TRAC-0' + m.id)}</code><br><small style="color:#64748b;">${escapeHtml(m.patente || 'N/A')}</small></td>
                                 <td><strong>${escapeHtml(m.nombre)}</strong></td>
                                 <td>
                                     <span class="badge-status status-contactado">${escapeHtml(m.categoria_nombre || m.categoria_id)}</span>
@@ -2491,11 +2491,11 @@
 
                     if (filtradas.length > 0) {
                         selectMaq.innerHTML = `<option value="">-- Seleccionar Equipo Libre Compatible (${filtradas.length} disponibles) --</option>` +
-                            filtradas.map(m => `<option value="${m.id}">${escapeHtml(m.nombre)} [${escapeHtml(m.especificacion_label)}: ${escapeHtml(m.especificacion_valor)}]</option>`).join('');
+                            filtradas.map(m => `<option value="${m.id}">${escapeHtml(m.nombre)} [${escapeHtml((m.tipo_maquinaria_nombre || 'Equipo'))}: ${escapeHtml((m.especificacion_tecnica || 'Estándar'))}]</option>`).join('');
                     } else {
                         // Respaldo inteligente: si no hay con coincidencia estricta, permitir seleccionar de la flota disponible
                         selectMaq.innerHTML = '<option value="">-- Sin coincidencia estricta: seleccione de la flota libre --</option>' +
-                            listaMaquinariasDisponibles.map(m => `<option value="${m.id}">${escapeHtml(m.nombre)} [${escapeHtml(m.especificacion_label)}: ${escapeHtml(m.especificacion_valor)}] (Cat: ${escapeHtml(m.categoria_id)})</option>`).join('');
+                            listaMaquinariasDisponibles.map(m => `<option value="${m.id}">${escapeHtml(m.nombre)} [${escapeHtml((m.tipo_maquinaria_nombre || 'Equipo'))}: ${escapeHtml((m.especificacion_tecnica || 'Estándar'))}] (Cat: ${escapeHtml(m.categoria_id)})</option>`).join('');
                     }
                 }
 
@@ -2512,7 +2512,7 @@
                 const selectOp = document.getElementById('faena-operador');
                 if (selectOp) {
                     selectOp.innerHTML = '<option value="">-- Seleccionar Operador Habilitado --</option>' +
-                        listaOperadores.map(o => `<option value="${o.id}">${o.nombre_completo} [${o.licencia_tipo} - Vence: ${o.licencia_vencimiento}]</option>`).join('');
+                        listaOperadores.map(o => `<option value="${o.id_trabajador || o.id}">${o.nombre_completo} [${o.licencia_tipo} - Vence: ${o.licencia_vencimiento}]</option>`).join('');
                 }
 
                 // Fechas por defecto: hoy y en 3 días
@@ -2540,7 +2540,8 @@
                     cliente_id: parseInt(document.getElementById('faena-cliente').value, 10),
                     servicio_id: document.getElementById('faena-servicio').value,
                     maquinaria_id: parseInt(document.getElementById('faena-maquinaria').value, 10),
-                    operador_id: parseInt(document.getElementById('faena-operador').value, 10),
+                    trabajador_id: parseInt(document.getElementById('faena-operador').value, 10),
+                        operador_id: parseInt(document.getElementById('faena-operador').value, 10),
                     predio_ubicacion: document.getElementById('faena-predio').value.trim(),
                     hectareas: parseFloat(document.getElementById('faena-hectareas').value),
                     fecha_inicio: document.getElementById('faena-inicio').value,
@@ -2906,7 +2907,7 @@
                         <td><strong>${m.maquinaria_nombre}</strong></td>
                         <td><span class="badge-status ${badgeTipo}">${m.tipo}</span></td>
                         <td>${m.fecha_programada}</td>
-                        <td>${m.responsable_taller}</td>
+                        <td>${escapeHtml(m.proveedor_nombre || 'Taller Interno')}</td>
                         <td>${m.descripcion}</td>
                         <td><strong>${(m.costo_estimado || 0).toLocaleString('es-CL')}</strong></td>
                         <td><span class="badge-status ${m.estado === 'Realizada' ? 'status-aprobado' : 'status-pendiente'}">${m.estado}</span></td>
@@ -3094,7 +3095,7 @@
                     tbT.innerHTML = jsonT.data.map(t => '<tr><td>#' + t.id_tipo_maquinaria + '</td><td><strong>' + escapeHtml(t.nombre_tipo) + '</strong></td></tr>').join('');
                 }
                 // Herramientas
-                const resH = await fetch('/api/herramientas');
+                const resH = await fetch('/api/requerimientos-maquinaria');
                 const jsonH = await resH.json();
                 const tbH = document.getElementById('tabla-herramientas-body');
                 if (tbH && jsonH.data) {

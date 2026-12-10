@@ -79,8 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const safeNombre = escapeHtml(m.nombre);
         const safeCat = escapeHtml(m.categoria_nombre || m.categoria_id);
-        const safeSpecLabel = escapeHtml(m.especificacion_label || 'Capacidad');
-        const safeSpecValor = escapeHtml(m.especificacion_valor || 'Estándar');
+        const safeSpecLabel = escapeHtml(m.tipo_maquinaria_nombre || 'Especificación');
+        const safeSpecValor = escapeHtml(m.especificacion_tecnica || 'Estándar');
         const safePrecio = escapeHtml(m.precio_texto || 'Tarifa a convenir según predio');
         const safeImg = escapeHtml(m.imagen_url || 'img/siembra_tractores_espera.jpg');
 
@@ -173,11 +173,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const safeNombre = escapeHtml(maq.nombre);
         const safeCat = escapeHtml(maq.categoria_nombre || maq.categoria_id);
-        const safeSpecLabel = escapeHtml(maq.especificacion_label || 'Especificación');
-        const safeSpecValor = escapeHtml(maq.especificacion_valor || 'Estándar');
+        const safeSpecLabel = escapeHtml(maq.tipo_maquinaria_nombre || 'Especificación');
+        const safeSpecValor = escapeHtml(maq.especificacion_tecnica || 'Estándar');
         const safeServ = escapeHtml(maq.servicio_nombre || 'Faena Agrícola Integral');
 
-        const mensajeWa = `Hola Agrícola Santa Marta y Zúñiga, vi en el catálogo el equipo "${maq.nombre}" (${maq.especificacion_label}: ${maq.especificacion_valor}). Deseo solicitar cotización y consultar disponibilidad de faena.`;
+        const mensajeWa = `Hola Agrícola Santa Marta y Zúñiga, vi en el catálogo el equipo "${maq.nombre}" (${maq.especificacion_tecnica || maq.patente || ''}). Deseo solicitar cotización y consultar disponibilidad de faena.`;
 
         modalBody.innerHTML = `
             <div class="marketplace-layout">

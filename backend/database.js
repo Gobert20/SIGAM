@@ -20,7 +20,7 @@ if (mysql) {
       port: Number(process.env.DB_PORT) || 3306,
       user: process.env.DB_USER || 'root',
       password: process.env.DB_PASSWORD || '',
-      database: process.env.DB_NAME || 'sigam_agricola',
+      database: process.env.DB_NAME || 'servicios_agricolas',
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
@@ -51,7 +51,7 @@ async function initDatabase() {
   if (mysqlPool) {
     try {
       const conn = await mysqlPool.getConnection();
-      console.log('🔗 Conectado exitosamente a MySQL / MariaDB (sigam_agricola).');
+      console.log('🔗 Conectado exitosamente a MySQL / MariaDB (servicios_agricolas).');
       conn.release();
       activeEngine = 'mysql';
       return;
@@ -139,6 +139,43 @@ const db = {
         return db.run(sql, flatParams);
       }
     };
+  },
+
+  async transaction(fn) {
+    if (activeEngine === 'mysql' && mysqlPool) {
+      const conn = await mysqlPool.getConnection();
+      await conn.beginTransaction();
+      const tx = {
+        async query(sql, params = []) { return conn.query(sql, params); },
+        async all(sql, params = []) { const [rows] = await conn.query(sql, params); return rows; },
+        async get(sql, params = []) { const [rows] = await conn.query(sql, params); return rows.length > 0 ? rows[0] : null; },
+        async run(sql, params = []) {
+          const [result] = await conn.query(sql, params);
+          return { lastInsertRowid: result.insertId, insertId: result.insertId, changes: result.affectedRows, affectedRows: result.affectedRows };
+        }
+      };
+      try {
+        const res = await fn(tx);
+        await conn.commit();
+        return res;
+      } catch (err) {
+        await conn.rollback();
+        throw err;
+      } finally {
+        conn.release();
+      }
+    } else {
+      const sq = getSqlite();
+      sq.exec('BEGIN TRANSACTION');
+      try {
+        const res = await fn(db);
+        sq.exec('COMMIT');
+        return res;
+      } catch (err) {
+        sq.exec('ROLLBACK');
+        throw err;
+      }
+    }
   }
 };
 

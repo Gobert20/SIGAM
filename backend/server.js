@@ -132,7 +132,7 @@ const server = http.createServer(async (req, res) => {
   if (method === 'GET' && pathname === '/api/health') {
     try {
       const check = await db.prepare('SELECT 1 as ok').get();
-      return sendJson(res, 200, { ok: true, status: 'Conectado a MySQL / MariaDB (sigam_agricola)', db: 'MySQL InnoDB - Foreign Keys Activas' });
+      return sendJson(res, 200, { ok: true, status: 'Conectado a MySQL / MariaDB (servicios_agricolas)', db: 'MySQL InnoDB - Foreign Keys Activas' });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: 'Falla en la base de datos: ' + err.message });
     }
@@ -145,34 +145,40 @@ const server = http.createServer(async (req, res) => {
       const PRECIO_LITRO = 1050; // Valor de referencia Diésel Agrícola por litro ($/L)
 
       const faenas = await db.prepare(`
-        SELECT f.*, 
+        SELECT f.*,
+               df.predio_ubicacion, df.hectareas, df.horas_totales, df.litros_petroleo,
+               df.precio_litro_combustible, df.costo_operador, df.ingreso_total,
+               df.gastos_totales, df.ganancia_neta, df.observaciones,
                c.nombre as cliente_nombre,
                s.nombre as servicio_nombre, s.tarifa_estimada, s.consumo_litros_hora, s.costo_hora_operador, s.costo_insumos_base, s.unidad,
-               m.nombre as maquinaria_nombre, m.codigo_interno, m.patente,
-               o.nombre_completo as operador_nombre
+               m.nombre as maquinaria_nombre, m.patente,
+               CONCAT(t.nombre, ' ', t.apellido) as operador_nombre
         FROM faenas f
+        LEFT JOIN detalle_faenas df ON df.faena_id = f.id
         JOIN clientes c ON f.cliente_id = c.id
         JOIN servicios s ON f.servicio_id = s.id
         JOIN maquinarias m ON f.maquinaria_id = m.id
-        JOIN operadores o ON f.operador_id = o.id
+        JOIN trabajadores t ON f.trabajador_id = t.id_trabajador
         ORDER BY f.id DESC
       `).all();
 
       const desglose = faenas.map(f => {
-        const horas = f.horas_totales || (f.horometro_final ? (f.horometro_final - f.horometro_inicial) : 10);
+        const horas = f.horas_totales || 10;
+        const hectareas = f.hectareas || 0;
+        const precioLitro = f.precio_litro_combustible || PRECIO_LITRO;
         const consumoPorHora = f.consumo_litros_hora || 15.0;
         const litros = f.litros_petroleo > 0 ? f.litros_petroleo : parseFloat((horas * consumoPorHora).toFixed(1));
-        const costoCombustible = Math.round(litros * PRECIO_LITRO);
+        const costoCombustible = Math.round(litros * precioLitro);
 
         const tarifaHoraOp = f.costo_hora_operador || 7000;
         const costoOperador = f.costo_operador > 0 ? f.costo_operador : Math.round(horas * tarifaHoraOp);
 
-        const costoInsumos = Math.round(f.hectareas * (f.costo_insumos_base || 3500));
-        const gastosTotales = costoCombustible + costoOperador + costoInsumos;
+        const costoInsumos = Math.round(hectareas * (f.costo_insumos_base || 0));
+        const gastosTotales = f.gastos_totales > 0 ? f.gastos_totales : (costoCombustible + costoOperador + costoInsumos);
 
         const tarifaCobro = f.tarifa_estimada || 55000;
-        const ingresoTotal = f.ingreso_total > 0 ? f.ingreso_total : Math.round(f.hectareas * tarifaCobro);
-        const gananciaDuenio = ingresoTotal - gastosTotales;
+        const ingresoTotal = f.ingreso_total > 0 ? f.ingreso_total : Math.round(hectareas * tarifaCobro);
+        const gananciaDuenio = f.ganancia_neta !== undefined && f.ganancia_neta !== null && f.ingreso_total > 0 ? f.ganancia_neta : (ingresoTotal - gastosTotales);
         const margenPorcentaje = ingresoTotal > 0 ? parseFloat(((gananciaDuenio / ingresoTotal) * 100).toFixed(1)) : 0;
 
         return {
@@ -180,9 +186,9 @@ const server = http.createServer(async (req, res) => {
           codigo_faena: f.codigo_faena,
           cliente: f.cliente_nombre,
           servicio: f.servicio_nombre,
-          maquinaria: `${f.maquinaria_nombre} (${f.codigo_interno || 'TRAC'})`,
+          maquinaria: `${f.maquinaria_nombre} (${f.patente || 'S/P'})`,
           operador: f.operador_nombre,
-          hectareas: f.hectareas,
+          hectareas: hectareas,
           horas_motor: parseFloat(horas.toFixed(1)),
           estado: f.estado,
           litros_petroleo: litros,
@@ -249,124 +255,88 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // --- OPERADORES ---
-  if (method === 'GET' && pathname === '/api/operadores/disponibles') {
+  // --- TRABAJADORES (y alias /api/operadores para compatibilidad) ---
+  if (method === 'GET' && (pathname === '/api/trabajadores/disponibles' || pathname === '/api/operadores/disponibles')) {
     try {
       const hoy = new Date().toISOString().split('T')[0];
-      const rows = await db.prepare(`
-        SELECT * FROM operadores 
-        WHERE estado = 'Activo' AND licencia_vencimiento >= ?
-        ORDER BY nombre_completo ASC
-      `).all(hoy);
+      const reqId = parsedUrl.searchParams.get('requerimiento_id');
+      let rows;
+      if (reqId) {
+        rows = await db.prepare(`
+          SELECT t.*, CONCAT(t.nombre, ' ', t.apellido) AS nombre_completo
+          FROM trabajadores t
+          JOIN trabajadores_requerimientos tr ON tr.id_trabajador = t.id_trabajador
+          WHERE t.estado = 'Activo' AND (t.licencia_vencimiento IS NULL OR t.licencia_vencimiento >= ?)
+            AND tr.id_requerimiento = ?
+          ORDER BY t.nombre ASC, t.apellido ASC
+        `).all(hoy, Number(reqId));
+      } else {
+        rows = await db.prepare(`
+          SELECT t.*, CONCAT(t.nombre, ' ', t.apellido) AS nombre_completo
+          FROM trabajadores t
+          WHERE t.estado = 'Activo' AND (t.licencia_vencimiento IS NULL OR t.licencia_vencimiento >= ?)
+          ORDER BY t.nombre ASC, t.apellido ASC
+        `).all(hoy);
+      }
       return sendJson(res, 200, { ok: true, data: rows });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
   }
 
-  if (method === 'GET' && pathname === '/api/operadores') {
+  if (method === 'GET' && (pathname === '/api/trabajadores' || pathname === '/api/operadores')) {
     try {
-      const rows = await db.prepare('SELECT * FROM operadores ORDER BY id ASC').all();
+      const rows = await db.prepare(`
+        SELECT t.*, CONCAT(t.nombre, ' ', t.apellido) AS nombre_completo,
+               GROUP_CONCAT(r.nombre_requerimiento SEPARATOR ', ') AS acreditaciones
+        FROM trabajadores t
+        LEFT JOIN trabajadores_requerimientos tr ON tr.id_trabajador = t.id_trabajador
+        LEFT JOIN requerimientos_maquinaria r ON r.id_requerimiento = tr.id_requerimiento
+        GROUP BY t.id_trabajador
+        ORDER BY t.id_trabajador ASC
+      `).all();
       return sendJson(res, 200, { ok: true, data: rows });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
   }
 
-  if (method === 'POST' && pathname === '/api/operadores') {
+  if (method === 'POST' && (pathname === '/api/trabajadores' || pathname === '/api/operadores')) {
     try {
       const body = await parseJsonBody(req);
-      const { nombre_completo, rut, licencia_tipo, licencia_vencimiento, maquinarias_aptas, estado } = body;
-      if (!nombre_completo || !licencia_vencimiento) {
-        return sendJson(res, 400, { ok: false, error: 'Nombre y fecha de vencimiento de licencia son obligatorios.' });
+      let { rut, nombre, apellido, nombre_completo, telefono, email, licencia_tipo, licencia_vencimiento, estado } = body;
+      if (!nombre && nombre_completo) {
+        const parts = nombre_completo.trim().split(/\s+/);
+        nombre = parts[0] || '';
+        apellido = parts.slice(1).join(' ') || '-';
+      }
+      if (!nombre || !rut) {
+        return sendJson(res, 400, { ok: false, error: 'Nombre y RUT son obligatorios.' });
       }
       const stmt = await db.prepare(`
-        INSERT INTO operadores (nombre_completo, rut, licencia_tipo, licencia_vencimiento, maquinarias_aptas, estado)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO trabajadores (rut, nombre, apellido, telefono, email, licencia_tipo, licencia_vencimiento, estado)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const info = await stmt.run(
-        nombre_completo,
-        rut || '',
-        licencia_tipo || 'Clase D (Maquinaria Agrícola)',
-        licencia_vencimiento,
-        maquinarias_aptas || 'Tractor John Deere',
+        rut.trim(),
+        nombre.trim(),
+        (apellido || '-').trim(),
+        telefono || null,
+        email || null,
+        licencia_tipo || 'Clase D',
+        licencia_vencimiento || null,
         estado || 'Activo'
       );
-      return sendJson(res, 201, { ok: true, id: info.lastInsertRowid, message: 'Operador registrado exitosamente' });
+      return sendJson(res, 201, { ok: true, id_trabajador: info.lastInsertRowid, id: info.lastInsertRowid, message: 'Trabajador registrado exitosamente' });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
   }
 
-  // --- TABLAS AUXILIARES NORMALIZADAS ---
-  // --- TIPO DE SERVICIOS (CATEGORIZACIÓN Y TIPOLOGÍA) ---
-  if (method === 'GET' && pathname === '/api/tipo-servicios') {
+  // --- CATÁLOGOS NORMALIZADOS v2.0 ---
+  if (method === 'GET' && pathname === '/api/roles') {
     try {
-      const rows = await db.prepare('SELECT * FROM tipo_servicios ORDER BY id_tipo_servicio ASC').all();
-      return sendJson(res, 200, { ok: true, data: rows });
-    } catch (err) {
-      return sendJson(res, 500, { ok: false, error: err.message });
-    }
-  }
-
-  if (method === 'POST' && pathname === '/api/tipo-servicios') {
-    try {
-      const body = await parseJsonBody(req);
-      const { codigo, nombre, descripcion } = body;
-      if (!codigo || !nombre) {
-        return sendJson(res, 400, { ok: false, error: 'Código y nombre son obligatorios.' });
-      }
-      const codLimpio = codigo.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
-      const stmt = await db.prepare('INSERT INTO tipo_servicios (codigo, nombre, descripcion) VALUES (?, ?, ?)');
-      const info = await stmt.run(codLimpio, nombre.trim(), descripcion || '');
-      return sendJson(res, 201, { ok: true, id: info.lastInsertRowid, message: 'Tipo de servicio creado' });
-    } catch (err) {
-      return sendJson(res, 500, { ok: false, error: err.message });
-    }
-  }
-
-  // --- PRODUCTOS A SIEMBRA (SEMILLAS, FERTILIZANTES, INSUMOS) ---
-  if (method === 'GET' && pathname === '/api/productos-siembra') {
-    try {
-      const rows = await db.prepare('SELECT * FROM productos_siembra ORDER BY id_producto ASC').all();
-      return sendJson(res, 200, { ok: true, data: rows });
-    } catch (err) {
-      return sendJson(res, 500, { ok: false, error: err.message });
-    }
-  }
-
-  if (method === 'POST' && pathname === '/api/productos-siembra') {
-    try {
-      const body = await parseJsonBody(req);
-      const { codigo, nombre, tipo, variedad, dosis_recomendada_ha, unidad_medida, precio_referencial, stock_disponible, observaciones } = body;
-      if (!nombre || !tipo) {
-        return sendJson(res, 400, { ok: false, error: 'Nombre y tipo de producto son obligatorios.' });
-      }
-      const codFinal = codigo && codigo.trim() ? codigo.trim().toUpperCase() : `PRD-${Date.now().toString().slice(-4)}`;
-      const stmt = await db.prepare(`
-        INSERT INTO productos_siembra (codigo, nombre, tipo, variedad, dosis_recomendada_ha, unidad_medida, precio_referencial, stock_disponible, observaciones)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      const info = await stmt.run(
-        codFinal,
-        nombre.trim(),
-        tipo.trim(),
-        variedad || '',
-        dosis_recomendada_ha || '',
-        unidad_medida || 'kg/ha',
-        parseInt(precio_referencial) || 0,
-        parseFloat(stock_disponible) || 0,
-        observaciones || ''
-      );
-      return sendJson(res, 201, { ok: true, id: info.lastInsertRowid, message: 'Producto de siembra registrado' });
-    } catch (err) {
-      return sendJson(res, 500, { ok: false, error: err.message });
-    }
-  }
-
-  if (method === 'GET' && pathname === '/api/cargos') {
-    try {
-      const rows = db.prepare('SELECT * FROM cargos ORDER BY id_cargo ASC').all();
+      const rows = await db.prepare('SELECT * FROM roles ORDER BY id_rol ASC').all();
       return sendJson(res, 200, { ok: true, data: rows });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
@@ -382,10 +352,71 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (method === 'GET' && pathname === '/api/herramientas') {
+  if (method === 'GET' && pathname === '/api/requerimientos-maquinaria') {
     try {
-      const rows = await db.prepare('SELECT * FROM herramientas ORDER BY id_herramienta ASC').all();
+      const rows = await db.prepare('SELECT * FROM requerimientos_maquinaria ORDER BY id_requerimiento ASC').all();
       return sendJson(res, 200, { ok: true, data: rows });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/requerimientos-maquinaria') {
+    try {
+      const body = await parseJsonBody(req);
+      const { nombre_requerimiento, descripcion } = body;
+      if (!nombre_requerimiento) return sendJson(res, 400, { ok: false, error: 'El nombre del requerimiento es obligatorio.' });
+      const info = await db.prepare('INSERT INTO requerimientos_maquinaria (nombre_requerimiento, descripcion) VALUES (?, ?)').run(nombre_requerimiento.trim(), descripcion || null);
+      return sendJson(res, 201, { ok: true, id_requerimiento: info.lastInsertRowid, message: 'Requerimiento creado' });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  if (method === 'GET' && pathname === '/api/proveedores') {
+    try {
+      const rows = await db.prepare('SELECT * FROM proveedores ORDER BY id_proveedor ASC').all();
+      return sendJson(res, 200, { ok: true, data: rows });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/proveedores') {
+    try {
+      const body = await parseJsonBody(req);
+      const { rut, razon_social, contacto_nombre, telefono, email } = body;
+      if (!rut || !razon_social) return sendJson(res, 400, { ok: false, error: 'RUT y razón social son obligatorios.' });
+      const info = await db.prepare('INSERT INTO proveedores (rut, razon_social, contacto_nombre, telefono, email) VALUES (?, ?, ?, ?, ?)').run(rut.trim(), razon_social.trim(), contacto_nombre || null, telefono || null, email || null);
+      return sendJson(res, 201, { ok: true, id_proveedor: info.lastInsertRowid, message: 'Proveedor registrado' });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  if (method === 'GET' && pathname === '/api/trabajadores-requerimientos') {
+    try {
+      const rows = await db.prepare(`
+        SELECT tr.*, CONCAT(t.nombre, ' ', t.apellido) AS trabajador_nombre, r.nombre_requerimiento
+        FROM trabajadores_requerimientos tr
+        JOIN trabajadores t ON tr.id_trabajador = t.id_trabajador
+        JOIN requerimientos_maquinaria r ON tr.id_requerimiento = r.id_requerimiento
+        ORDER BY tr.id_trabajador ASC, tr.id_requerimiento ASC
+      `).all();
+      return sendJson(res, 200, { ok: true, data: rows });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/trabajadores-requerimientos') {
+    try {
+      const body = await parseJsonBody(req);
+      const { id_trabajador, id_requerimiento, fecha_acreditacion } = body;
+      if (!id_trabajador || !id_requerimiento) return sendJson(res, 400, { ok: false, error: 'id_trabajador e id_requerimiento son obligatorios.' });
+      const fecha = fecha_acreditacion || new Date().toISOString().split('T')[0];
+      await db.prepare('INSERT INTO trabajadores_requerimientos (id_trabajador, id_requerimiento, fecha_acreditacion) VALUES (?, ?, ?)').run(Number(id_trabajador), Number(id_requerimiento), fecha);
+      return sendJson(res, 201, { ok: true, message: 'Acreditación asignada al trabajador' });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
@@ -634,39 +665,35 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // --- MAQUINARIAS (CON SOPORTE INTEGRAL DE SERVICIOS Y CATEGORÍAS) ---
+  // --- MAQUINARIAS (NORMALIZADO v2.0 + DETALLE_MAQUINARIA) ---
   if (method === 'GET' && pathname === '/api/maquinarias') {
     try {
       const servicioFiltro = parsedUrl.query.servicio;
       const categoria = parsedUrl.query.categoria;
+      const baseSelect = `
+        SELECT m.*,
+               c.nombre AS categoria_nombre,
+               s.nombre AS servicio_nombre,
+               tm.nombre_tipo AS tipo_maquinaria_nombre,
+               rm.nombre_requerimiento AS requerimiento_nombre,
+               dm.id_detalle_maquinaria, dm.proveedor_id, dm.fecha_adquisicion,
+               dm.fecha_baja, dm.motivo_baja, dm.ultima_mantencion, dm.especificacion_tecnica,
+               p.razon_social AS proveedor_nombre
+        FROM maquinarias m
+        LEFT JOIN categorias c ON m.categoria_id = c.id
+        LEFT JOIN servicios s ON m.servicio_id = s.id
+        LEFT JOIN tipos_maquinaria tm ON m.tipo_maquinaria_id = tm.id_tipo_maquinaria
+        LEFT JOIN requerimientos_maquinaria rm ON m.requerimiento_id = rm.id_requerimiento
+        LEFT JOIN detalle_maquinaria dm ON dm.maquinaria_id = m.id
+        LEFT JOIN proveedores p ON dm.proveedor_id = p.id_proveedor
+      `;
       let rows;
       if (servicioFiltro) {
-        rows = await db.prepare(`
-          SELECT m.*, c.nombre as categoria_nombre, s.nombre as servicio_nombre
-          FROM maquinarias m
-          LEFT JOIN categorias c ON m.categoria_id = c.id
-          LEFT JOIN servicios s ON m.servicio_id = s.id
-          WHERE m.servicio_id = ? AND m.estado != ?
-          ORDER BY m.id ASC
-        `).all(servicioFiltro, 'De Baja');
+        rows = await db.prepare(`${baseSelect} WHERE m.servicio_id = ? AND m.estado != ? ORDER BY m.id ASC`).all(servicioFiltro, 'De Baja');
       } else if (categoria && categoria !== 'todos' && categoria !== 'todas') {
-        rows = await db.prepare(`
-          SELECT m.*, c.nombre as categoria_nombre, s.nombre as servicio_nombre
-          FROM maquinarias m
-          LEFT JOIN categorias c ON m.categoria_id = c.id
-          LEFT JOIN servicios s ON m.servicio_id = s.id
-          WHERE m.categoria_id = ? AND m.estado != ?
-          ORDER BY m.id ASC
-        `).all(categoria, 'De Baja');
+        rows = await db.prepare(`${baseSelect} WHERE m.categoria_id = ? AND m.estado != ? ORDER BY m.id ASC`).all(categoria, 'De Baja');
       } else {
-        rows = await db.prepare(`
-          SELECT m.*, c.nombre as categoria_nombre, s.nombre as servicio_nombre
-          FROM maquinarias m
-          LEFT JOIN categorias c ON m.categoria_id = c.id
-          LEFT JOIN servicios s ON m.servicio_id = s.id
-          WHERE m.estado != ?
-          ORDER BY m.id ASC
-        `).all('De Baja');
+        rows = await db.prepare(`${baseSelect} WHERE m.estado != ? ORDER BY m.id ASC`).all('De Baja');
       }
       return sendJson(res, 200, { ok: true, data: rows });
     } catch (err) {
@@ -674,157 +701,159 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // POST /api/maquinarias (Registrar Maquinaria con enlace de Servicio correcto)
+  // POST /api/maquinarias (Transaccional: maquinarias + detalle_maquinaria)
   if (method === 'POST' && pathname === '/api/maquinarias') {
     try {
       const body = await parseJsonBody(req);
       const {
-        nombre,
-        categoria_id,
-        servicio_id,
-        especificacion_label,
-        especificacion_valor,
-        tarifa_base,
-        precio_texto,
-        estado,
-        imagen_url,
-        codigo_interno,
-        patente,
-        marca,
-        modelo,
-        horometro_actual
+        nombre, patente, marca, modelo, categoria_id, servicio_id,
+        tipo_maquinaria_id, requerimiento_id, tarifa_base, estado, imagen_url,
+        proveedor_id, fecha_adquisicion, especificacion_tecnica
       } = body;
 
-      if (!nombre || !categoria_id) {
-        return sendJson(res, 400, { ok: false, error: 'El nombre y la categoría son obligatorios.' });
+      if (!nombre || !categoria_id || !patente) {
+        return sendJson(res, 400, { ok: false, error: 'Nombre, patente y categoría son obligatorios.' });
       }
 
-      // Validar patente como dato único
-      if (patente && patente.trim()) {
-        const patenteLimpia = patente.trim().toUpperCase();
-        const maqConPatente = await db.prepare('SELECT id, nombre FROM maquinarias WHERE UPPER(patente) = ?').get(patenteLimpia);
-        if (maqConPatente) {
-          return sendJson(res, 400, {
-            ok: false,
-            error: `La patente '${patenteLimpia}' ya está registrada en la máquina '${maqConPatente.nombre}' (ID: ${maqConPatente.id}). La patente debe ser única.`
-          });
-        }
+      const patenteLimpia = patente.trim().toUpperCase();
+      const maqConPatente = await db.prepare('SELECT id, nombre FROM maquinarias WHERE UPPER(patente) = ?').get(patenteLimpia);
+      if (maqConPatente) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `La patente '${patenteLimpia}' ya está registrada en la máquina '${maqConPatente.nombre}' (ID: ${maqConPatente.id}).`
+        });
       }
 
-      // Si no viene servicio explícito, mapear según categoría
       let servAsignado = servicio_id;
       if (!servAsignado) {
         const mapa = { suelo: 'tractor', siembra: 'siembra', forrajes: 'forrajes', traslado: 'transporte' };
         servAsignado = mapa[categoria_id] || 'tractor';
       }
 
-      const stmt = await db.prepare(`
-        INSERT INTO maquinarias (
-          nombre, categoria_id, servicio_id, especificacion_label, especificacion_valor,
-          tarifa_base, precio_texto, estado, imagen_url, codigo_interno, patente,
-          marca, modelo, horometro_actual
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
+      const fechaAdq = fecha_adquisicion || new Date().toISOString().split('T')[0];
 
-      const info = await stmt.run(
-        nombre,
-        categoria_id,
-        servAsignado,
-        especificacion_label || 'Capacidad',
-        especificacion_valor || 'Estándar',
-        parseInt(tarifa_base) || 0,
-        precio_texto || 'Tarifa a convenir según predio',
-        estado || 'Disponible',
-        imagen_url || 'img/siembra_tractores_espera.jpg',
-        codigo_interno || `TRAC-${Date.now().toString().slice(-4)}`,
-        patente || '',
-        marca || 'Agrícola',
-        modelo || '',
-        parseFloat(horometro_actual) || 0
-      );
+      const newId = await db.transaction(async (tx) => {
+        const info = await tx.run(`
+          INSERT INTO maquinarias (
+            nombre, patente, marca, modelo, categoria_id, servicio_id,
+            tipo_maquinaria_id, requerimiento_id, tarifa_base, estado, imagen_url
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          nombre.trim(),
+          patenteLimpia,
+          (marca || 'Agrícola').trim(),
+          (modelo || 'Estándar').trim(),
+          categoria_id,
+          servAsignado,
+          Number(tipo_maquinaria_id) || 1,
+          requerimiento_id ? Number(requerimiento_id) : 1,
+          parseInt(tarifa_base) || 0,
+          estado || 'Disponible',
+          imagen_url || 'img/siembra_tractores_espera.jpg'
+        ]);
 
-      return sendJson(res, 201, { ok: true, id: info.lastInsertRowid, message: 'Maquinaria registrada con éxito' });
+        await tx.run(`
+          INSERT INTO detalle_maquinaria (
+            maquinaria_id, proveedor_id, fecha_adquisicion, especificacion_tecnica
+          ) VALUES (?, ?, ?, ?)
+        `, [
+          info.insertId,
+          proveedor_id ? Number(proveedor_id) : null,
+          fechaAdq,
+          especificacion_tecnica || null
+        ]);
+
+        return info.insertId;
+      });
+
+      return sendJson(res, 201, { ok: true, id: newId, message: 'Maquinaria registrada con éxito' });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
   }
 
-  // PUT /api/maquinarias/:id (Actualización completa de maquinaria e imagen)
+  // PUT /api/maquinarias/:id (Transaccional: maquinarias + detalle_maquinaria)
   const matchMaqPut = pathname.match(/^\/api\/maquinarias\/(\d+)$/);
   if (method === 'PUT' && matchMaqPut) {
     try {
       const maqId = parseInt(matchMaqPut[1]);
       const body = await parseJsonBody(req);
       const {
-        nombre,
-        categoria_id,
-        servicio_id,
-        especificacion_label,
-        especificacion_valor,
-        tarifa_base,
-        precio_texto,
-        estado,
-        imagen_url,
-        codigo_interno,
-        patente,
-        marca,
-        modelo,
-        horometro_actual
+        nombre, patente, marca, modelo, categoria_id, servicio_id,
+        tipo_maquinaria_id, requerimiento_id, tarifa_base, estado, imagen_url,
+        proveedor_id, fecha_adquisicion, fecha_baja, motivo_baja, ultima_mantencion, especificacion_tecnica
       } = body;
 
-      const maqExistente = db.prepare('SELECT * FROM maquinarias WHERE id = ?').get(maqId);
+      const maqExistente = await db.prepare('SELECT * FROM maquinarias WHERE id = ?').get(maqId);
       if (!maqExistente) {
         return sendJson(res, 404, { ok: false, error: 'Maquinaria no encontrada.' });
       }
 
-      // Validar patente como dato único al actualizar
       if (patente && patente.trim()) {
         const patenteLimpia = patente.trim().toUpperCase();
         const maqConPatente = await db.prepare('SELECT id, nombre FROM maquinarias WHERE UPPER(patente) = ? AND id != ?').get(patenteLimpia, maqId);
         if (maqConPatente) {
           return sendJson(res, 400, {
             ok: false,
-            error: `La patente '${patenteLimpia}' ya pertenece a la máquina '${maqConPatente.nombre}' (ID: ${maqConPatente.id}). La patente debe ser única.`
+            error: `La patente '${patenteLimpia}' ya pertenece a la máquina '${maqConPatente.nombre}' (ID: ${maqConPatente.id}).`
           });
         }
       }
 
-      const stmt = await db.prepare(`
-        UPDATE maquinarias SET
-          nombre = ?,
-          categoria_id = ?,
-          servicio_id = ?,
-          especificacion_label = ?,
-          especificacion_valor = ?,
-          tarifa_base = ?,
-          precio_texto = ?,
-          estado = ?,
-          imagen_url = ?,
-          codigo_interno = ?,
-          patente = ?,
-          marca = ?,
-          modelo = ?,
-          horometro_actual = ?
-        WHERE id = ?
-      `);
+      await db.transaction(async (tx) => {
+        await tx.run(`
+          UPDATE maquinarias SET
+            nombre = ?, patente = ?, marca = ?, modelo = ?,
+            categoria_id = ?, servicio_id = ?, tipo_maquinaria_id = ?, requerimiento_id = ?,
+            tarifa_base = ?, estado = ?, imagen_url = ?
+          WHERE id = ?
+        `, [
+          nombre || maqExistente.nombre,
+          patente ? patente.trim().toUpperCase() : maqExistente.patente,
+          marca !== undefined ? marca : maqExistente.marca,
+          modelo !== undefined ? modelo : maqExistente.modelo,
+          categoria_id || maqExistente.categoria_id,
+          servicio_id !== undefined ? servicio_id : maqExistente.servicio_id,
+          tipo_maquinaria_id ? Number(tipo_maquinaria_id) : maqExistente.tipo_maquinaria_id,
+          requerimiento_id !== undefined ? (requerimiento_id ? Number(requerimiento_id) : null) : maqExistente.requerimiento_id,
+          tarifa_base !== undefined ? parseInt(tarifa_base) : maqExistente.tarifa_base,
+          estado || maqExistente.estado,
+          imagen_url || maqExistente.imagen_url,
+          maqId
+        ]);
 
-      await stmt.run(
-        nombre || maqExistente.nombre,
-        categoria_id || maqExistente.categoria_id,
-        servicio_id || maqExistente.servicio_id,
-        especificacion_label || maqExistente.especificacion_label,
-        especificacion_valor || maqExistente.especificacion_valor,
-        tarifa_base !== undefined ? parseInt(tarifa_base) : maqExistente.tarifa_base,
-        precio_texto || maqExistente.precio_texto,
-        estado || maqExistente.estado,
-        imagen_url || maqExistente.imagen_url,
-        codigo_interno !== undefined ? codigo_interno : maqExistente.codigo_interno,
-        patente !== undefined ? patente : maqExistente.patente,
-        marca !== undefined ? marca : maqExistente.marca,
-        modelo !== undefined ? modelo : maqExistente.modelo,
-        horometro_actual !== undefined ? parseFloat(horometro_actual) : maqExistente.horometro_actual,
-        maqId
-      );
+        const detExistente = await tx.get('SELECT * FROM detalle_maquinaria WHERE maquinaria_id = ?', [maqId]);
+        if (detExistente) {
+          await tx.run(`
+            UPDATE detalle_maquinaria SET
+              proveedor_id = ?, fecha_adquisicion = ?, fecha_baja = ?,
+              motivo_baja = ?, ultima_mantencion = ?, especificacion_tecnica = ?
+            WHERE maquinaria_id = ?
+          `, [
+            proveedor_id !== undefined ? (proveedor_id ? Number(proveedor_id) : null) : detExistente.proveedor_id,
+            fecha_adquisicion || detExistente.fecha_adquisicion,
+            fecha_baja !== undefined ? (fecha_baja || null) : detExistente.fecha_baja,
+            motivo_baja !== undefined ? (motivo_baja || null) : detExistente.motivo_baja,
+            ultima_mantencion !== undefined ? (ultima_mantencion || null) : detExistente.ultima_mantencion,
+            especificacion_tecnica !== undefined ? (especificacion_tecnica || null) : detExistente.especificacion_tecnica,
+            maqId
+          ]);
+        } else {
+          await tx.run(`
+            INSERT INTO detalle_maquinaria (
+              maquinaria_id, proveedor_id, fecha_adquisicion, fecha_baja, motivo_baja, ultima_mantencion, especificacion_tecnica
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+          `, [
+            maqId,
+            proveedor_id ? Number(proveedor_id) : null,
+            fecha_adquisicion || new Date().toISOString().split('T')[0],
+            fecha_baja || null,
+            motivo_baja || null,
+            ultima_mantencion || null,
+            especificacion_tecnica || null
+          ]);
+        }
+      });
 
       return sendJson(res, 200, { ok: true, message: 'Datos de la maquinaria actualizados exitosamente' });
     } catch (err) {
@@ -871,7 +900,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // POST /api/maquinarias/:id/baja (Dar de baja maquinaria con fecha y motivo)
+  // POST /api/maquinarias/:id/baja (Dar de baja maquinaria con fecha y motivo en detalle_maquinaria)
   const matchMaqBaja = pathname.match(/^\/api\/maquinarias\/(\d+)\/baja$/);
   if (method === 'POST' && matchMaqBaja) {
     try {
@@ -882,31 +911,40 @@ const server = http.createServer(async (req, res) => {
       if (!motivo_baja) {
         return sendJson(res, 400, { ok: false, error: 'Debe especificar el motivo de baja' });
       }
-      db.prepare(`
-        UPDATE maquinarias 
-        SET estado = 'De Baja', fecha_baja = ?, motivo_baja = ? 
-        WHERE id = ?
-      `).run(fecha, motivo_baja, maqId);
+      await db.transaction(async (tx) => {
+        await tx.run("UPDATE maquinarias SET estado = 'De Baja' WHERE id = ?", [maqId]);
+        const det = await tx.get('SELECT id_detalle_maquinaria FROM detalle_maquinaria WHERE maquinaria_id = ?', [maqId]);
+        if (det) {
+          await tx.run('UPDATE detalle_maquinaria SET fecha_baja = ?, motivo_baja = ? WHERE maquinaria_id = ?', [fecha, motivo_baja, maqId]);
+        } else {
+          await tx.run('INSERT INTO detalle_maquinaria (maquinaria_id, fecha_adquisicion, fecha_baja, motivo_baja) VALUES (?, ?, ?, ?)', [maqId, fecha, fecha, motivo_baja]);
+        }
+      });
       return sendJson(res, 200, { ok: true, message: 'Maquinaria dada de baja correctamente' });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
   }
 
-  // --- FAENAS & ASIGNACIÓN OPERATIVA ---
+  // --- FAENAS & ASIGNACIÓN OPERATIVA (NORMALIZADO v2.0 + DETALLE_FAENAS) ---
   if (method === 'GET' && pathname === '/api/faenas') {
     try {
       const rows = await db.prepare(`
-        SELECT f.*, 
-               c.nombre as cliente_nombre, c.telefono as cliente_telefono,
-               s.nombre as servicio_nombre,
-               m.nombre as maquinaria_nombre, m.especificacion_label, m.especificacion_valor,
-               o.nombre_completo as operador_nombre, o.licencia_tipo, o.licencia_vencimiento
+        SELECT f.*,
+               df.id_detalle_faena, df.predio_ubicacion, df.hectareas, df.horas_totales,
+               df.litros_petroleo, df.precio_litro_combustible, df.costo_operador,
+               df.ingreso_total, df.gastos_totales, df.ganancia_neta, df.observaciones,
+               c.nombre AS cliente_nombre, c.telefono AS cliente_telefono,
+               s.nombre AS servicio_nombre, s.unidad AS servicio_unidad,
+               m.nombre AS maquinaria_nombre, m.patente AS maquinaria_patente,
+               CONCAT(t.nombre, ' ', t.apellido) AS operador_nombre,
+               t.licencia_tipo, t.licencia_vencimiento
         FROM faenas f
+        LEFT JOIN detalle_faenas df ON df.faena_id = f.id
         JOIN clientes c ON f.cliente_id = c.id
         JOIN servicios s ON f.servicio_id = s.id
         JOIN maquinarias m ON f.maquinaria_id = m.id
-        JOIN operadores o ON f.operador_id = o.id
+        JOIN trabajadores t ON f.trabajador_id = t.id_trabajador
         ORDER BY f.id DESC
       `).all();
       return sendJson(res, 200, { ok: true, data: rows });
@@ -918,85 +956,175 @@ const server = http.createServer(async (req, res) => {
   if (method === 'POST' && pathname === '/api/faenas') {
     try {
       const body = await parseJsonBody(req);
-      const { cliente_id, servicio_id, maquinaria_id, operador_id, predio_ubicacion, hectareas, fecha_inicio, fecha_termino, horometro_inicial, observaciones, precio_acordado } = body;
+      const {
+        cliente_id, servicio_id, maquinaria_id, trabajador_id, operador_id,
+        predio_ubicacion, hectareas, horas_totales, fecha_inicio, fecha_termino,
+        observaciones, precio_acordado, cotizacion_id
+      } = body;
+      const workerId = Number(trabajador_id || operador_id);
 
-      if (!cliente_id || !servicio_id || !maquinaria_id || !operador_id || !predio_ubicacion || !hectareas || !fecha_inicio || !fecha_termino || horometro_inicial === undefined) {
+      if (!cliente_id || !servicio_id || !maquinaria_id || !workerId || !predio_ubicacion || !hectareas || !fecha_inicio || !fecha_termino) {
         return sendJson(res, 400, { ok: false, error: 'Todos los campos de la faena son obligatorios.' });
       }
 
-      // Validar que la maquinaria no tenga faena activa
-      const conflicto = await db.prepare(`
-        SELECT id FROM faenas 
-        WHERE maquinaria_id = ? AND estado = 'En Ejecución'
-      `).get(maquinaria_id);
+      // Validar que la maquinaria exista y no tenga faena activa
+      const maq = await db.prepare('SELECT * FROM maquinarias WHERE id = ?').get(Number(maquinaria_id));
+      if (!maq) return sendJson(res, 404, { ok: false, error: 'Maquinaria no encontrada.' });
 
+      const conflicto = await db.prepare("SELECT id FROM faenas WHERE maquinaria_id = ? AND estado = 'En Ejecución'").get(Number(maquinaria_id));
       if (conflicto) {
         return sendJson(res, 400, { ok: false, error: 'La maquinaria seleccionada ya se encuentra en faena activa (En Terreno).' });
       }
 
-      // Validar vigencia de licencia del operador
-      const operador = await db.prepare('SELECT * FROM operadores WHERE id = ?').get(operador_id);
+      // Validar vigencia de licencia del trabajador
+      const trabajador = await db.prepare('SELECT * FROM trabajadores WHERE id_trabajador = ?').get(workerId);
       const hoy = new Date().toISOString().split('T')[0];
-      if (!operador || operador.estado !== 'Activo' || operador.licencia_vencimiento < hoy) {
-        return sendJson(res, 400, { ok: false, error: 'El operador seleccionado no cuenta con licencia de conducir vigente para faena.' });
+      if (!trabajador || trabajador.estado !== 'Activo' || (trabajador.licencia_vencimiento && trabajador.licencia_vencimiento < hoy)) {
+        return sendJson(res, 400, { ok: false, error: 'El trabajador seleccionado no está activo o no cuenta con licencia vigente.' });
       }
 
-      const countRow = await db.prepare('SELECT COUNT(*) as c FROM faenas').get(); const count = countRow ? countRow.c : 0;
-      const correlativo = String(count + 1).padStart(3, '0');
-      const codigoFaena = `FAE-2026-${correlativo}`;
+      // Validar acreditación: maquinarias.requerimiento_id vs trabajadores_requerimientos
+      if (maq.requerimiento_id) {
+        const acred = await db.prepare(
+          'SELECT 1 AS ok FROM trabajadores_requerimientos WHERE id_trabajador = ? AND id_requerimiento = ?'
+        ).get(workerId, maq.requerimiento_id);
+        if (!acred) {
+          return sendJson(res, 400, { ok: false, error: 'El trabajador no posee la acreditación requerida para operar esta maquinaria.' });
+        }
+      }
 
-            const hecNum = parseFloat(hectareas) || 1;
+      const countRow = await db.prepare('SELECT COUNT(*) AS c FROM faenas').get();
+      const count = countRow ? countRow.c : 0;
+      const codigoFaena = `FAE-2026-${String(count + 1).padStart(3, '0')}-${Date.now().toString().slice(-3)}`;
+
+      const hecNum = parseFloat(hectareas) || 1;
+      const horasNum = parseFloat(horas_totales) || 0;
       const tarifaPactada = parseFloat(precio_acordado) || 0;
-      const ingresoPactado = tarifaPactada > 0 ? (hecNum * tarifaPactada) : null;
+      const ingresoPactado = tarifaPactada > 0 ? Math.round(hecNum * tarifaPactada) : 0;
 
-      const stmt = await db.prepare(`
-        INSERT INTO faenas (codigo_faena, cliente_id, servicio_id, maquinaria_id, operador_id, predio_ubicacion, hectareas, fecha_inicio, fecha_termino, horometro_inicial, ingreso_total, observaciones, estado)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'En Ejecución')
-      `);
-      await stmt.run(codigoFaena, cliente_id, servicio_id, maquinaria_id, operador_id, predio_ubicacion, hecNum, fecha_inicio, fecha_termino, horometro_inicial, ingresoPactado, observaciones || 'Faena asignada desde SIGAM (Precio acordado con cliente)');
+      const faenaId = await db.transaction(async (tx) => {
+        const info = await tx.run(`
+          INSERT INTO faenas (codigo_faena, cotizacion_id, cliente_id, servicio_id, maquinaria_id, trabajador_id, fecha_inicio, fecha_termino, estado)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'En Ejecución')
+        `, [codigoFaena, cotizacion_id ? Number(cotizacion_id) : null, Number(cliente_id), servicio_id, Number(maquinaria_id), workerId, fecha_inicio, fecha_termino]);
 
-      // Actualizar estado de la maquinaria a 'En Terreno'
-      db.prepare("UPDATE maquinarias SET estado = 'En Terreno' WHERE id = ?").run(maquinaria_id);
+        await tx.run(`
+          INSERT INTO detalle_faenas (faena_id, predio_ubicacion, hectareas, horas_totales, ingreso_total, observaciones)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `, [info.insertId, predio_ubicacion, hecNum, horasNum, ingresoPactado, observaciones || 'Faena asignada desde SIGAM']);
 
-      return sendJson(res, 201, { ok: true, codigo: codigoFaena, message: 'Faena programada e iniciada exitosamente.' });
+        await tx.run("UPDATE maquinarias SET estado = 'En Terreno' WHERE id = ?", [Number(maquinaria_id)]);
+        return info.insertId;
+      });
+
+      return sendJson(res, 201, { ok: true, id: faenaId, codigo: codigoFaena, message: 'Faena programada e iniciada exitosamente.' });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
     }
   }
 
-  // PUT /api/faenas/:id/finalizar (Cierre de faena y registro de horómetro final)
+  // PUT /api/faenas/:id (Actualización transaccional de faena y detalle_faenas)
+  const matchFaenaPut = pathname.match(/^\/api\/faenas\/(\d+)$/);
+  if (method === 'PUT' && matchFaenaPut) {
+    try {
+      const faenaId = parseInt(matchFaenaPut[1]);
+      const body = await parseJsonBody(req);
+      const faena = await db.prepare('SELECT * FROM faenas WHERE id = ?').get(faenaId);
+      if (!faena) return sendJson(res, 404, { ok: false, error: 'Faena no encontrada.' });
+
+      await db.transaction(async (tx) => {
+        await tx.run(`
+          UPDATE faenas SET fecha_inicio = ?, fecha_termino = ?, estado = ? WHERE id = ?
+        `, [
+          body.fecha_inicio || faena.fecha_inicio,
+          body.fecha_termino || faena.fecha_termino,
+          body.estado || faena.estado,
+          faenaId
+        ]);
+
+        const det = await tx.get('SELECT * FROM detalle_faenas WHERE faena_id = ?', [faenaId]);
+        if (det) {
+          const horas = body.horas_totales !== undefined ? parseFloat(body.horas_totales) : det.horas_totales;
+          const litros = body.litros_petroleo !== undefined ? parseFloat(body.litros_petroleo) : det.litros_petroleo;
+          const precioLitro = body.precio_litro_combustible !== undefined ? parseFloat(body.precio_litro_combustible) : det.precio_litro_combustible;
+          const costoOp = body.costo_operador !== undefined ? parseFloat(body.costo_operador) : det.costo_operador;
+          const ingreso = body.ingreso_total !== undefined ? parseFloat(body.ingreso_total) : det.ingreso_total;
+          const gastos = body.gastos_totales !== undefined ? parseFloat(body.gastos_totales) : (Math.round(litros * precioLitro) + costoOp);
+          const ganancia = body.ganancia_neta !== undefined ? parseFloat(body.ganancia_neta) : (ingreso - gastos);
+
+          await tx.run(`
+            UPDATE detalle_faenas SET
+              predio_ubicacion = ?, hectareas = ?, horas_totales = ?,
+              litros_petroleo = ?, precio_litro_combustible = ?, costo_operador = ?,
+              ingreso_total = ?, gastos_totales = ?, ganancia_neta = ?, observaciones = ?
+            WHERE faena_id = ?
+          `, [
+            body.predio_ubicacion || det.predio_ubicacion,
+            body.hectareas !== undefined ? parseFloat(body.hectareas) : det.hectareas,
+            horas, litros, precioLitro, costoOp, ingreso, gastos, ganancia,
+            body.observaciones !== undefined ? body.observaciones : det.observaciones,
+            faenaId
+          ]);
+        }
+      });
+      return sendJson(res, 200, { ok: true, message: 'Faena actualizada correctamente.' });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  // DELETE /api/faenas/:id
+  const matchFaenaDel = pathname.match(/^\/api\/faenas\/(\d+)$/);
+  if (method === 'DELETE' && matchFaenaDel) {
+    try {
+      const faenaId = parseInt(matchFaenaDel[1]);
+      const faena = await db.prepare('SELECT * FROM faenas WHERE id = ?').get(faenaId);
+      if (!faena) return sendJson(res, 404, { ok: false, error: 'Faena no encontrada.' });
+      await db.transaction(async (tx) => {
+        await tx.run('DELETE FROM faenas WHERE id = ?', [faenaId]);
+        if (faena.estado === 'En Ejecución') {
+          await tx.run("UPDATE maquinarias SET estado = 'Disponible' WHERE id = ?", [faena.maquinaria_id]);
+        }
+      });
+      return sendJson(res, 200, { ok: true, message: 'Faena eliminada correctamente.' });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  // PUT /api/faenas/:id/finalizar (Cierre de faena y cálculo financiero en detalle_faenas)
   const matchFinalizarFaena = pathname.match(/^\/api\/faenas\/(\d+)\/finalizar$/);
   if (method === 'PUT' && matchFinalizarFaena) {
     try {
       const faenaId = parseInt(matchFinalizarFaena[1]);
       const body = await parseJsonBody(req);
-      const { horometro_final } = body;
+      const horasTotales = parseFloat(body.horas_totales ?? body.horometro_final ?? 0);
 
-      if (horometro_final === undefined || isNaN(parseFloat(horometro_final))) {
-        return sendJson(res, 400, { ok: false, error: 'Debe ingresar un valor numérico para el horómetro final.' });
+      if (isNaN(horasTotales) || horasTotales < 0) {
+        return sendJson(res, 400, { ok: false, error: 'Debe ingresar un valor numérico válido para las horas totales.' });
       }
 
       const faena = await db.prepare('SELECT * FROM faenas WHERE id = ?').get(faenaId);
-      if (!faena) {
-        return sendJson(res, 404, { ok: false, error: 'Faena no encontrada.' });
-      }
+      if (!faena) return sendJson(res, 404, { ok: false, error: 'Faena no encontrada.' });
 
-      const hFinal = parseFloat(horometro_final);
-      if (hFinal < faena.horometro_inicial) {
-        return sendJson(res, 400, { ok: false, error: `El horómetro final (${hFinal}) no puede ser menor al inicial (${faena.horometro_inicial}).` });
-      }
-
-      const horasTotales = parseFloat((hFinal - faena.horometro_inicial).toFixed(1));
-
-      // Actualizar faena
-      await db.prepare(`
-        UPDATE faenas 
-        SET horometro_final = ?, horas_totales = ?, estado = 'Finalizada'
-        WHERE id = ?
-      `).run(hFinal, horasTotales, faenaId);
-
-      // Actualizar horómetro actual de la maquinaria y liberarla a 'Disponible'
-      await db.prepare("UPDATE maquinarias SET estado = 'Disponible', horometro_actual = ? WHERE id = ?").run(hFinal, faena.maquinaria_id);
+      await db.transaction(async (tx) => {
+        await tx.run("UPDATE faenas SET estado = 'Finalizada' WHERE id = ?", [faenaId]);
+        const det = await tx.get('SELECT * FROM detalle_faenas WHERE faena_id = ?', [faenaId]);
+        const serv = await tx.get('SELECT * FROM servicios WHERE id = ?', [faena.servicio_id]);
+        if (det) {
+          const litros = body.litros_petroleo !== undefined ? parseFloat(body.litros_petroleo) : parseFloat((horasTotales * (serv?.consumo_litros_hora || 15)).toFixed(1));
+          const precioLitro = det.precio_litro_combustible || 1050;
+          const costoOp = body.costo_operador !== undefined ? parseFloat(body.costo_operador) : Math.round(horasTotales * (serv?.costo_hora_operador || 7000));
+          const ingreso = det.ingreso_total > 0 ? det.ingreso_total : Math.round((det.hectareas || 1) * (serv?.tarifa_estimada || 50000));
+          const gastos = Math.round(litros * precioLitro) + costoOp;
+          const ganancia = ingreso - gastos;
+          await tx.run(`
+            UPDATE detalle_faenas SET horas_totales = ?, litros_petroleo = ?, costo_operador = ?, ingreso_total = ?, gastos_totales = ?, ganancia_neta = ?
+            WHERE faena_id = ?
+          `, [horasTotales, litros, costoOp, ingreso, gastos, ganancia, faenaId]);
+        }
+        await tx.run("UPDATE maquinarias SET estado = 'Disponible' WHERE id = ?", [faena.maquinaria_id]);
+      });
 
       return sendJson(res, 200, {
         ok: true,
@@ -1012,9 +1140,10 @@ const server = http.createServer(async (req, res) => {
   if (method === 'GET' && pathname === '/api/mantenciones') {
     try {
       const rows = await db.prepare(`
-        SELECT mt.*, m.nombre as maquinaria_nombre
+        SELECT mt.*, m.nombre AS maquinaria_nombre, p.razon_social AS proveedor_nombre
         FROM mantenciones mt
         JOIN maquinarias m ON mt.maquinaria_id = m.id
+        LEFT JOIN proveedores p ON mt.proveedor_id = p.id_proveedor
         ORDER BY mt.id DESC
       `).all();
       return sendJson(res, 200, { ok: true, data: rows });
@@ -1026,18 +1155,18 @@ const server = http.createServer(async (req, res) => {
   if (method === 'POST' && pathname === '/api/mantenciones') {
     try {
       const body = await parseJsonBody(req);
-      const { maquinaria_id, tipo, fecha_programada, responsable_taller, descripcion, costo_estimado, observaciones } = body;
-      if (!maquinaria_id || !tipo || !fecha_programada || !responsable_taller || !descripcion) {
-        return sendJson(res, 400, { ok: false, error: 'Todos los campos de la mantención son obligatorios.' });
+      const { maquinaria_id, proveedor_id, tipo, fecha_programada, descripcion, costo_estimado, observaciones } = body;
+      if (!maquinaria_id || !tipo || !fecha_programada || !descripcion) {
+        return sendJson(res, 400, { ok: false, error: 'Maquinaria, tipo, fecha programada y descripción son obligatorios.' });
       }
       const stmt = await db.prepare(`
-        INSERT INTO mantenciones (maquinaria_id, tipo, fecha_programada, responsable_taller, descripcion, costo_estimado, estado, observaciones)
+        INSERT INTO mantenciones (maquinaria_id, proveedor_id, tipo, fecha_programada, descripcion, costo_estimado, estado, observaciones)
         VALUES (?, ?, ?, ?, ?, ?, 'Programada', ?)
       `);
-      const info = await stmt.run(maquinaria_id, tipo, fecha_programada, responsable_taller, descripcion, costo_estimado || 0, observaciones || '');
+      const info = await stmt.run(Number(maquinaria_id), proveedor_id ? Number(proveedor_id) : null, tipo, fecha_programada, descripcion, parseInt(costo_estimado) || 0, observaciones || '');
       
       // Pasar maquinaria a estado 'Mantenimiento'
-      db.prepare("UPDATE maquinarias SET estado = 'Mantenimiento' WHERE id = ?").run(maquinaria_id);
+      await db.prepare("UPDATE maquinarias SET estado = 'Mantenimiento' WHERE id = ?").run(Number(maquinaria_id));
 
       return sendJson(res, 201, { ok: true, id: info.lastInsertRowid, message: 'Orden de mantenimiento registrada.' });
     } catch (err) {
@@ -1152,7 +1281,15 @@ const server = http.createServer(async (req, res) => {
       }
 
       // Consulta parametrizada (Segura contra SQL Injection ' OR 1=1 --)
-      const user = await db.prepare('SELECT id, username, nombre_completo, rol, password_hash FROM usuarios WHERE username = ?').get(username);
+      const user = await db.prepare(`
+        SELECT u.id, u.username, u.password_hash, u.rol_id, u.trabajador_id,
+               r.nombre_rol AS rol,
+               COALESCE(CONCAT(t.nombre, ' ', t.apellido), 'Administrador General') AS nombre_completo
+        FROM usuarios u
+        JOIN roles r ON u.rol_id = r.id_rol
+        LEFT JOIN trabajadores t ON u.trabajador_id = t.id_trabajador
+        WHERE u.username = ?
+      `).get(username);
       if (!user) {
         return sendJson(res, 401, { ok: false, error: 'Usuario o contraseña incorrectos.' });
       }
@@ -1196,7 +1333,7 @@ const server = http.createServer(async (req, res) => {
       const rMonto = await db.prepare('SELECT COALESCE(SUM(total_estimado), 0) as s FROM cotizaciones').get(); const totalMontoEstimado = rMonto ? rMonto.s : 0;
 
       const tasaConversion = totalCotizaciones > 0 ? parseFloat(((totalAprobadas / totalCotizaciones) * 100).toFixed(1)) : 0;
-      const rHoras = await db.prepare('SELECT COALESCE(SUM(horas_totales), 0) as s FROM faenas').get(); const totalHorasMotor = rHoras ? rHoras.s : 0;
+      const rHoras = await db.prepare('SELECT COALESCE(SUM(horas_totales), 0) as s FROM detalle_faenas').get(); const totalHorasMotor = rHoras ? rHoras.s : 0;
       const rFaenasAct = await db.prepare("SELECT COUNT(*) as c FROM faenas WHERE estado = 'En Ejecución'").get(); const totalFaenasActivas = rFaenasAct ? rFaenasAct.c : 0;
 
       const rMaqTot = await db.prepare("SELECT COUNT(*) as c FROM maquinarias WHERE estado != 'De Baja'").get(); const totalMaquinarias = rMaqTot ? rMaqTot.c : 0;
@@ -1204,10 +1341,11 @@ const server = http.createServer(async (req, res) => {
       const rMaqTerr = await db.prepare("SELECT COUNT(*) as c FROM maquinarias WHERE estado = 'En Terreno'").get(); const maquinariasEnTerreno = rMaqTerr ? rMaqTerr.c : 0;
       const rMaqMant = await db.prepare("SELECT COUNT(*) as c FROM maquinarias WHERE estado = 'Mantenimiento'").get(); const maquinariasMantenimiento = rMaqMant ? rMaqMant.c : 0;
 
-      const horometrosPorMaquina = db.prepare(`
-        SELECT m.id, m.nombre, COALESCE(SUM(f.horas_totales), 0) as horas_acumuladas
+      const horometrosPorMaquina = await db.prepare(`
+        SELECT m.id, m.nombre, COALESCE(SUM(df.horas_totales), 0) as horas_acumuladas
         FROM maquinarias m
         LEFT JOIN faenas f ON m.id = f.maquinaria_id
+        LEFT JOIN detalle_faenas df ON df.faena_id = f.id
         GROUP BY m.id
         ORDER BY horas_acumuladas DESC
       `).all();
