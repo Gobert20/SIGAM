@@ -56,7 +56,8 @@ async function initDatabase() {
       activeEngine = 'mysql';
       return;
     } catch (err) {
-      console.log('ℹ️ MySQL local no está en ejecución. Activando automáticamente motor SQLite local (agricola.db)...');
+      console.log('ℹ️ MySQL error:', err.code || '', err.message);
+      console.log('ℹ️ Activando automáticamente motor SQLite local (agricola.db)...');
     }
   }
   activeEngine = 'sqlite';
