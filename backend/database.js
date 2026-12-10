@@ -27,7 +27,7 @@ if (mysql) {
       enableKeepAlive: true,
       keepAliveInitialDelay: 0,
       multipleStatements: true,
-      connectTimeout: 2000
+      connectTimeout: 10000
     });
   } catch (err) {
     mysqlPool = null;
