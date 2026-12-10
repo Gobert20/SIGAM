@@ -1385,7 +1385,7 @@ const server = http.createServer(async (req, res) => {
       const rMaqTerr = await db.prepare("SELECT COUNT(*) as c FROM maquinarias WHERE estado = 'En Terreno'").get(); const maquinariasEnTerreno = rMaqTerr ? rMaqTerr.c : 0;
       const rMaqMant = await db.prepare("SELECT COUNT(*) as c FROM maquinarias WHERE estado = 'Mantenimiento'").get(); const maquinariasMantenimiento = rMaqMant ? rMaqMant.c : 0;
 
-      const horometrosPorMaquina = await db.prepare(`
+      const horasPorMaquina = await db.prepare(`
         SELECT m.id, m.nombre, COALESCE(SUM(df.horas_totales), 0) as horas_acumuladas
         FROM maquinarias m
         LEFT JOIN faenas f ON m.id = f.maquinaria_id
@@ -1409,7 +1409,7 @@ const server = http.createServer(async (req, res) => {
             disponibles: maquinariasDisponibles,
             enTerreno: maquinariasEnTerreno,
             mantenimiento: maquinariasMantenimiento,
-            rankingHorometros: horometrosPorMaquina
+            rankingHorometros: horasPorMaquina
           },
           faenas: {
             activas: totalFaenasActivas,

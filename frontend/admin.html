@@ -712,7 +712,7 @@
             </div>
             <div class="stat-card blue">
                 <div>
-                    <div class="stat-label">Horas Motor Totales</div>
+                    <div class="stat-label">Horas Trabajadas Totales</div>
                     <div class="stat-num" id="stat-horas-motor">0 <span style="font-size:1rem;">hrs</span></div>
                     <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Uso acumulado en faena</div>
                 </div>
@@ -844,7 +844,7 @@
         </div>
 
         <!-- ============================================================== -->
-        <!-- 2. MÓDULO EN TERRENO: INGRESO DE HORÓMETRO Y FINALIZACIÓN FAENA -->
+        <!-- 2. MÓDULO EN TERRENO: REGISTRO DE HORAS TRABAJADAS Y CIERRE DE FAENA -->
         <!-- ============================================================== -->
         
         <!-- ============================================================== -->
@@ -863,7 +863,7 @@
                 </div>
             </div>
             <p style="color: #64748b; margin-bottom: 18px; font-size: 0.95rem;">
-                Control de mantenimiento preventivo, correctivo y reactivo del parque de tractores e implementos según horas motor y faenas.
+                Control de mantenimiento preventivo, correctivo y reactivo del parque de tractores e implementos según horas trabajadas y faenas.
             </p>
 
             <!-- BARRA DE FILTROS PARA MANTENCIONES (TESIS CUADERNO PAG 3) -->
@@ -939,7 +939,7 @@
             </div>
 
             <p style="color: #64748b; margin-bottom: 20px; font-size: 0.95rem;">
-                Monitoreo en tiempo real de faenas en curso. Los operadores o administradores digitan el horómetro de término de turno para calcular el total de horas motor trabajadas y liberar automáticamente la maquinaria.
+                Monitoreo en tiempo real de faenas en curso. Los operadores o administradores registran directamente las horas trabajadas al cierre de la jornada para liberar automáticamente la maquinaria.
             </p>
 
             <!-- BARRA DE FILTROS PARA FAENAS / SERVICIOS (TESIS CUADERNO PAG 3) -->
@@ -1233,7 +1233,7 @@
                         <i class="fa-solid fa-gas-pump"></i> Gasto en Petróleo Diésel
                     </div>
                     <div style="font-size: 1.6rem; font-weight: 800; color: #b91c1c; margin-top: 6px;" id="fin-gasto-petroleo">$0</div>
-                    <div style="font-size: 0.75rem; color: #dc2626;">Ref: $1.050 / Litro según horómetro</div>
+                    <div style="font-size: 0.75rem; color: #dc2626;">Ref: $1.050 / Litro según horas trabajadas</div>
                 </div>
 
                 <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 18px;">
@@ -1261,7 +1261,7 @@
                             <th>Faena</th>
                             <th>Cliente & Predio</th>
                             <th>Servicio Agrícola</th>
-                            <th>Horas Motor</th>
+                            <th>Horas Trabajadas</th>
                             <th>Litros Diésel</th>
                             <th>Gasto Petróleo</th>
                             <th>Mano de Obra</th>
@@ -1300,7 +1300,7 @@
                             <th>Código / Patente</th>
                             <th>Equipo / Implemento</th>
                             <th>Categoría / Servicio</th>
-                            <th>Horómetro Actual</th>
+                            <th>Última Mantención</th>
                             <th>Estado Actual</th>
                             <th>Acciones Operativas</th>
                         </tr>
@@ -2073,14 +2073,14 @@
                     </table>
 
                     <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:15px; margin-bottom:20px;">
-                        <h4 style="margin:0 0 10px 0; color:#0f172a; font-size:0.95rem;"><i class="fa-solid fa-gauge"></i> Registro de Horómetros</h4>
+                        <h4 style="margin:0 0 10px 0; color:#0f172a; font-size:0.95rem;"><i class="fa-solid fa-gauge"></i> Registro de Horas Trabajadass</h4>
                         <div style="display:flex; justify-content:space-around; text-align:center;">
                             <div>
-                                <small style="color:#64748b; display:block; text-transform:uppercase;">Horómetro Inicial</small>
+                                <small style="color:#64748b; display:block; text-transform:uppercase;">Horas Trabajadas</small>
                                 <span style="font-size:1.4rem; font-weight:800; color:#0f172a;">${Number(f.horometro_inicial || 0).toFixed(1)} hrs</span>
                             </div>
                             <div>
-                                <small style="color:#64748b; display:block; text-transform:uppercase;">Horómetro Final</small>
+                                <small style="color:#64748b; display:block; text-transform:uppercase;">Total Horas Trabajadas</small>
                                 <span style="font-size:1.4rem; font-weight:800; color:#0d9488;">${f.horometro_final ? f.horometro_final.toFixed(1) + ' hrs' : 'En faena'}</span>
                             </div>
                             <div>
@@ -2575,7 +2575,7 @@
         let listaFaenasGlobal = [];
         let listaMantencionesGlobal = [];
 
-        // Cargar Faenas Activas para Ingreso de Horómetro
+        // Cargar Faenas Activas para Registro de Horas Trabajadas
         async function cargarFaenasOperativas() {
             const contenedor = document.getElementById('contenedor-faenas-activas');
             if (!contenedor) return;
@@ -2698,27 +2698,27 @@
                             </div>
                         </div>
 
-                        <!-- CONTROL DE HORÓMETRO INICIAL Y FINAL -->
+                        <!-- CONTROL DE HORAS TRABAJADAS -->
                         <div style="background:#fff; border:1.5px dashed ${isEnEjecucion ? '#f59e0b' : '#10b981'}; border-radius:12px; padding:18px;">
                             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
                                 
-                                <!-- Horómetro Inicial -->
+                                <!-- Horas Trabajadas -->
                                 <div style="display:flex; align-items:center; gap:15px;">
                                     <div style="background:#f1f5f9; width:52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#0f172a; font-size:1.5rem;">
                                         <i class="fa-solid fa-gauge"></i>
                                     </div>
                                     <div>
-                                        <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:700;">Horómetro Inicial (Hrs Motor)</div>
+                                        <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:700;">Horas Trabajadas</div>
                                         <div style="font-size:1.6rem; font-weight:800; color:#0f172a;">${Number(f.horometro_inicial || 0).toFixed(1)} <span style="font-size:0.9rem; font-weight:600; color:#64748b;">hrs</span></div>
                                     </div>
                                 </div>
 
                                 ${isEnEjecucion ? `
-                                    <!-- Casilla Grande de Horómetro Final y Botón Finalizar Faena -->
+                                    <!-- Casilla de Horas Trabajadas y Botón Finalizar Faena -->
                                     <div style="display:flex; align-items:center; gap:15px; flex-wrap:wrap;">
                                         <div>
                                             <label for="hfinal-${f.id}" style="display:block; font-size:0.8rem; font-weight:700; color:#92400e; margin-bottom:4px; text-transform:uppercase;">
-                                                <i class="fa-solid fa-flag-checkered"></i> Digitar Horómetro Final:
+                                                <i class="fa-solid fa-flag-checkered"></i> Registrar Horas Trabajadas:
                                             </label>
                                             <input type="number" id="hfinal-${f.id}" step="0.1" value="${sugeridoFinal}" min="${f.horometro_inicial + 0.1}"
                                                 style="width:160px; font-size:1.4rem; font-weight:800; color:#0f172a; padding:10px 14px; border:2px solid #f59e0b; border-radius:10px; background:#fffbeb; text-align:center;">
@@ -2735,11 +2735,11 @@
                                     <!-- Faena ya Finalizada -->
                                     <div style="display:flex; align-items:center; gap:25px;">
                                         <div>
-                                            <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:700;">Horómetro Final</div>
+                                            <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:700;">Total Horas Trabajadas</div>
                                             <div style="font-size:1.6rem; font-weight:800; color:#10b981;">${f.horometro_final ? f.horometro_final.toFixed(1) : '-'} <span style="font-size:0.9rem; font-weight:600; color:#64748b;">hrs</span></div>
                                         </div>
                                         <div style="background:#d1fae5; padding:10px 16px; border-radius:10px; text-align:center;">
-                                            <div style="font-size:0.75rem; text-transform:uppercase; color:#065f46; font-weight:700;">Total Horas Motor</div>
+                                            <div style="font-size:0.75rem; text-transform:uppercase; color:#065f46; font-weight:700;">Total Horas Trabajadas</div>
                                             <div style="font-size:1.4rem; font-weight:800; color:#065f46;">${f.horas_totales ? f.horas_totales.toFixed(1) : '-'} hrs</div>
                                         </div>
                                     </div>
@@ -2751,18 +2751,18 @@
             }).join('');
         }
 
-        // Finalizar faena y enviar horómetro final
+        // Finalizar faena y enviar horas trabajadas final
         async function finalizarFaenaOperativa(id) {
             const inputFinal = document.getElementById(`hfinal-${id}`);
             if (!inputFinal) return;
 
             const horometroFinal = parseFloat(inputFinal.value);
             if (isNaN(horometroFinal)) {
-                alert('Por favor digite un número válido para el horómetro final.');
+                alert('Por favor digite un número válido para el horas trabajadas final.');
                 return;
             }
 
-            if (!confirm(`¿Confirma el cierre de faena con Horómetro Final: ${horometroFinal} hrs? Se liberará el tractor a Disponible.`)) {
+            if (!confirm(`¿Confirma el cierre de faena con Total Horas Trabajadas: ${horometroFinal} hrs? Se liberará el tractor a Disponible.`)) {
                 return;
             }
 
