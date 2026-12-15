@@ -1479,6 +1479,10 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label>Patente / Código Único: *</label>
+                    <input type="text" id="nuevo-patente" class="form-control" required placeholder="Ej: CORT-01 o ABCD-12">
+                </div>
+                <div class="form-group">
                     <label>Especificación (Etiqueta y Valor):</label>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                         <input type="text" id="nuevo-spec-label" class="form-control" placeholder="Ej: Ancho Trabajo">
@@ -1574,6 +1578,41 @@
 
     <script>
         // Sanitización contra Cross-Site Scripting (XSS)
+        
+        window.abrirModalCliente = function() {
+            const modal = document.getElementById('modal-cliente');
+            if (modal) { modal.classList.add('active'); modal.style.display = 'flex'; }
+        };
+        window.cerrarModalCliente = function() {
+            const modal = document.getElementById('modal-cliente');
+            if (modal) { modal.classList.remove('active'); modal.style.display = 'none'; }
+        };
+        window.cargarMaquinariasSelectMantencion = async function() {
+            try {
+                const res = await fetch('/api/maquinarias');
+                const json = await res.json();
+                const sel = document.getElementById('maint-maquinaria');
+                if (sel && json.ok) {
+                    sel.innerHTML = '<option value="">-- Seleccione Maquinaria --</option>' +
+                        (json.data || []).map(m => `<option value="${m.id}">${escapeHtml(m.nombre)} (${escapeHtml(m.patente || 'S/P')})</option>`).join('');
+                }
+            } catch (e) { console.error(e); }
+        };
+        window.abrirModalMantencion = async function() {
+            const modal = document.getElementById('modal-mantencion');
+            if (modal) {
+                await window.cargarMaquinariasSelectMantencion();
+                const f = document.getElementById('maint-fecha');
+                if (f && !f.value) f.value = new Date().toISOString().split('T')[0];
+                modal.classList.add('active');
+                modal.style.display = 'flex';
+            }
+        };
+        window.cerrarModalMantencion = function() {
+            const modal = document.getElementById('modal-mantencion');
+            if (modal) { modal.classList.remove('active'); modal.style.display = 'none'; }
+        };
+
         function escapeHtml(text) {
             if (!text && text !== 0) return '';
             return String(text)
@@ -2158,6 +2197,38 @@
         </div>
     </div>
 
+
+    <!-- Modal Editar Operador -->
+    <div class="admin-modal" id="modal-editar-operador" style="display:none;">
+        <div class="admin-modal-box" style="max-width: 480px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 15px;">
+                <h3 style="margin:0; color: var(--primary-color);"><i class="fa-solid fa-user-pen"></i> Editar Operador</h3>
+                <button type="button" onclick="cerrarModalEditarOperador()" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+            </div>
+            <form id="form-editar-operador">
+                <input type="hidden" id="edit-op-id">
+                <div class="form-group">
+                    <label>Tipo de Licencia:</label>
+                    <input type="text" id="edit-op-licencia" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Fecha Vencimiento Licencia:</label>
+                    <input type="date" id="edit-op-vencimiento" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Estado:</label>
+                    <select id="edit-op-estado" class="form-control">
+                        <option value="Activo">Activo (Habilitado)</option>
+                        <option value="Inactivo">Inactivo (Bloqueado)</option>
+                    </select>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn-secondary" onclick="cerrarModalEditarOperador()">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </body>
                 </html>
             `);
@@ -2381,6 +2452,8 @@
 
                 const payload = {
                     nombre: document.getElementById('nuevo-nombre').value.trim(),
+                patente: document.getElementById('nuevo-patente').value.trim().toUpperCase(),
+                especificacion_tecnica: (document.getElementById('nuevo-spec-label').value.trim() ? document.getElementById('nuevo-spec-label').value.trim() + ': ' : '') + document.getElementById('nuevo-spec-valor').value.trim(),
                     categoria_id: document.getElementById('nuevo-categoria').value,
                     servicio_id: document.getElementById('nuevo-servicio').value,
                     especificacion_label: document.getElementById('nuevo-spec-label').value.trim() || 'Capacidad',
@@ -3098,7 +3171,7 @@
         window.cargarTablasPrimariasAdmin = async function() {
             try {
                 // Tipos de Servicio Oficiales
-                const resC = await fetch('/api/tipo-servicios');
+                const resC = await fetch('/api/categorias');
                 const jsonC = await resC.json();
                 const tbC = document.getElementById('tabla-tiposervicios-body');
                 if (tbC && jsonC.data) {
@@ -3213,6 +3286,54 @@
                         }
                     } catch (err) {
                         alert('Error al conectar con el servidor para guardar tipo de servicio.');
+                    }
+                });
+            }
+        });
+
+    
+        let listaOperadoresGlobal = [];
+        window.abrirModalEditarOperador = async function(id) {
+            try {
+                const res = await fetch('/api/trabajadores');
+                const json = await res.json();
+                const op = (json.data || []).find(x => (x.id_trabajador || x.id) == id);
+                if (!op) return alert('Operador no encontrado');
+                document.getElementById('edit-op-id').value = op.id_trabajador || op.id;
+                document.getElementById('edit-op-licencia').value = op.licencia_tipo || '';
+                document.getElementById('edit-op-vencimiento').value = op.licencia_vencimiento ? String(op.licencia_vencimiento).split('T')[0] : '';
+                document.getElementById('edit-op-estado').value = op.estado || 'Activo';
+                const m = document.getElementById('modal-editar-operador');
+                if (m) { m.classList.add('active'); m.style.display = 'flex'; }
+            } catch (e) { alert('Error al cargar operador'); }
+        };
+        window.cerrarModalEditarOperador = function() {
+            const m = document.getElementById('modal-editar-operador');
+            if (m) { m.classList.remove('active'); m.style.display = 'none'; }
+        };
+        document.addEventListener('DOMContentLoaded', () => {
+            const fEditOp = document.getElementById('form-editar-operador');
+            if (fEditOp) {
+                fEditOp.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const id = document.getElementById('edit-op-id').value;
+                    const payload = {
+                        licencia_tipo: document.getElementById('edit-op-licencia').value.trim(),
+                        licencia_vencimiento: document.getElementById('edit-op-vencimiento').value,
+                        estado: document.getElementById('edit-op-estado').value
+                    };
+                    const res = await fetch('/api/trabajadores/' + id, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (data.ok) {
+                        alert('¡Operador actualizado con éxito!');
+                        cerrarModalEditarOperador();
+                        if (typeof window.cargarOperadoresAdmin === 'function') window.cargarOperadoresAdmin();
+                    } else {
+                        alert('Error: ' + data.error);
                     }
                 });
             }

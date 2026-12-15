@@ -333,6 +333,36 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  const matchTrabPut = pathname.match(/^\/api\/(?:trabajadores|operadores)\/(\d+)$/);
+  if (method === 'PUT' && matchTrabPut) {
+    try {
+      const trabId = parseInt(matchTrabPut[1]);
+      const body = await parseJsonBody(req);
+      const existente = await db.prepare('SELECT * FROM trabajadores WHERE id_trabajador = ?').get(trabId);
+      if (!existente) return sendJson(res, 404, { ok: false, error: 'Trabajador no encontrado.' });
+
+      await db.prepare(`
+        UPDATE trabajadores SET
+          nombre = ?, apellido = ?, rut = ?, telefono = ?, email = ?,
+          licencia_tipo = ?, licencia_vencimiento = ?, estado = ?
+        WHERE id_trabajador = ?
+      `).run(
+        body.nombre !== undefined ? body.nombre.trim() : existente.nombre,
+        body.apellido !== undefined ? body.apellido.trim() : existente.apellido,
+        body.rut !== undefined ? body.rut.trim() : existente.rut,
+        body.telefono !== undefined ? body.telefono : existente.telefono,
+        body.email !== undefined ? body.email : existente.email,
+        body.licencia_tipo !== undefined ? body.licencia_tipo : existente.licencia_tipo,
+        body.licencia_vencimiento !== undefined ? (body.licencia_vencimiento || null) : existente.licencia_vencimiento,
+        body.estado !== undefined ? body.estado : existente.estado,
+        trabId
+      );
+      return sendJson(res, 200, { ok: true, message: 'Operador actualizado exitosamente.' });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
   // --- CATÁLOGOS NORMALIZADOS v2.0 ---
   if (method === 'GET' && pathname === '/api/roles') {
     try {
