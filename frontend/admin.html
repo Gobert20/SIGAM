@@ -3124,13 +3124,13 @@
                         : '<span class="badge-status status-pendiente">Bloqueado</span>';
                     return `
                         <tr>
-                            <td><strong>#${op.id}</strong></td>
+                            <td><strong>#${op.id_trabajador || op.id}</strong></td>
                             <td><strong>${op.nombre_completo}</strong></td>
                             <td>${op.rut || '-'}</td>
                             <td><span style="font-weight:600; color:#0369a1;"><i class="fa-solid fa-id-card"></i> ${op.licencia_tipo}</span></td>
                             <td>${badgeVigencia}</td>
-                            <td><span style="background:#f1f5f9; padding:4px 8px; border-radius:6px; font-size:0.8rem; color:#334155;">${op.maquinarias_aptas || 'Tractor John Deere'}</span></td>
-                            <td>${badgeEstado}</td>
+                            <td><span style="background:#f1f5f9; padding:4px 8px; border-radius:6px; font-size:0.8rem; color:#334155;">${op.acreditaciones || 'Tractor John Deere'}</span></td>
+                            <td>${badgeEstado} <button type="button" onclick="abrirModalEditarOperador(${op.id_trabajador || op.id})" style="margin-left:6px; padding:3px 8px; font-size:0.75rem; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer;"><i class="fa-solid fa-pen"></i> Editar</button></td>
                         </tr>
                     `;
                 }).join('');
