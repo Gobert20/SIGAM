@@ -3114,6 +3114,7 @@
                     return;
                 }
                 const hoy = new Date().toISOString().split('T')[0];
+                window._opsCache = json.data || [];
                 tbody.innerHTML = json.data.map(op => {
                     const esVencida = op.licencia_vencimiento < hoy;
                     const badgeVigencia = esVencida 
@@ -3295,9 +3296,13 @@
         let listaOperadoresGlobal = [];
         window.abrirModalEditarOperador = async function(id) {
             try {
-                const res = await fetch('/api/trabajadores');
-                const json = await res.json();
-                const op = (json.data || []).find(x => (x.id_trabajador || x.id) == id);
+                let lista = window._opsCache;
+                if (!lista || !lista.length) {
+                    const res = await fetch('/api/operadores');
+                    const json = await res.json();
+                    lista = json.data || [];
+                }
+                const op = lista.find(x => (x.id_trabajador || x.id) == id);
                 if (!op) return alert('Operador no encontrado');
                 document.getElementById('edit-op-id').value = op.id_trabajador || op.id;
                 document.getElementById('edit-op-licencia').value = op.licencia_tipo || '';
@@ -3305,7 +3310,7 @@
                 document.getElementById('edit-op-estado').value = op.estado || 'Activo';
                 const m = document.getElementById('modal-editar-operador');
                 if (m) { m.classList.add('active'); m.style.display = 'flex'; }
-            } catch (e) { alert('Error al cargar operador'); }
+            } catch (e) { console.error(e); alert('Error al cargar operador: ' + e.message); }
         };
         window.cerrarModalEditarOperador = function() {
             const m = document.getElementById('modal-editar-operador');
