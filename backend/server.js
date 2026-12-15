@@ -259,7 +259,7 @@ const server = http.createServer(async (req, res) => {
   if (method === 'GET' && (pathname === '/api/trabajadores/disponibles' || pathname === '/api/operadores/disponibles')) {
     try {
       const hoy = new Date().toISOString().split('T')[0];
-      const reqId = parsedUrl.searchParams.get('requerimiento_id');
+      const reqId = parsedUrl.query ? parsedUrl.query.requerimiento_id : null;
       let rows;
       if (reqId) {
         rows = await db.prepare(`
