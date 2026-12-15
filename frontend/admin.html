@@ -3296,6 +3296,40 @@
         let listaOperadoresGlobal = [];
         window.abrirModalEditarOperador = async function(id) {
             try {
+                if (!document.getElementById('modal-editar-operador')) {
+                    document.body.insertAdjacentHTML('beforeend', `
+                        <div class="admin-modal" id="modal-editar-operador" style="display:none;">
+                            <div class="admin-modal-box" style="max-width: 480px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 15px;">
+                                    <h3 style="margin:0; color: var(--primary-color);"><i class="fa-solid fa-user-pen"></i> Editar Operador</h3>
+                                    <button type="button" onclick="cerrarModalEditarOperador()" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+                                </div>
+                                <form id="form-editar-operador">
+                                    <input type="hidden" id="edit-op-id">
+                                    <div class="form-group">
+                                        <label>Tipo de Licencia:</label>
+                                        <input type="text" id="edit-op-licencia" class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Fecha Vencimiento Licencia:</label>
+                                        <input type="date" id="edit-op-vencimiento" class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Estado:</label>
+                                        <select id="edit-op-estado" class="form-control">
+                                            <option value="Activo">Activo (Habilitado)</option>
+                                            <option value="Inactivo">Inactivo (Bloqueado)</option>
+                                        </select>
+                                    </div>
+                                    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                                        <button type="button" class="btn-secondary" onclick="cerrarModalEditarOperador()">Cancelar</button>
+                                        <button type="submit" class="btn-primary">Guardar Cambios</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    `);
+                }
                 let lista = window._opsCache;
                 if (!lista || !lista.length) {
                     const res = await fetch('/api/operadores');
