@@ -2205,7 +2205,7 @@
                 <h3 style="margin:0; color: var(--primary-color);"><i class="fa-solid fa-user-pen"></i> Editar Operador</h3>
                 <button type="button" onclick="cerrarModalEditarOperador()" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
             </div>
-            <form id="form-editar-operador">
+            <form id="form-editar-operador" onsubmit="guardarEdicionOperador(event)">
                 <input type="hidden" id="edit-op-id">
                 <div class="form-group">
                     <label>Tipo de Licencia:</label>
@@ -3304,7 +3304,7 @@
                                     <h3 style="margin:0; color: var(--primary-color);"><i class="fa-solid fa-user-pen"></i> Editar Operador</h3>
                                     <button type="button" onclick="cerrarModalEditarOperador()" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
                                 </div>
-                                <form id="form-editar-operador">
+                                <form id="form-editar-operador" onsubmit="guardarEdicionOperador(event)">
                                     <input type="hidden" id="edit-op-id">
                                     <div class="form-group">
                                         <label>Tipo de Licencia:</label>
@@ -3350,33 +3350,32 @@
             const m = document.getElementById('modal-editar-operador');
             if (m) { m.classList.remove('active'); m.style.display = 'none'; }
         };
-        document.addEventListener('DOMContentLoaded', () => {
-            const fEditOp = document.getElementById('form-editar-operador');
-            if (fEditOp) {
-                fEditOp.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const id = document.getElementById('edit-op-id').value;
-                    const payload = {
-                        licencia_tipo: document.getElementById('edit-op-licencia').value.trim(),
-                        licencia_vencimiento: document.getElementById('edit-op-vencimiento').value,
-                        estado: document.getElementById('edit-op-estado').value
-                    };
-                    const res = await fetch('/api/trabajadores/' + id, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    const data = await res.json();
-                    if (data.ok) {
-                        alert('¡Operador actualizado con éxito!');
-                        cerrarModalEditarOperador();
-                        if (typeof window.cargarOperadoresAdmin === 'function') window.cargarOperadoresAdmin();
-                    } else {
-                        alert('Error: ' + data.error);
-                    }
+        window.guardarEdicionOperador = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-op-id').value;
+            const payload = {
+                licencia_tipo: document.getElementById('edit-op-licencia').value.trim(),
+                licencia_vencimiento: document.getElementById('edit-op-vencimiento').value,
+                estado: document.getElementById('edit-op-estado').value
+            };
+            try {
+                const res = await fetch('/api/trabajadores/' + id, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
                 });
+                const data = await res.json();
+                if (data.ok) {
+                    alert('¡Operador actualizado con éxito!');
+                    cerrarModalEditarOperador();
+                    if (typeof window.cargarOperadoresAdmin === 'function') window.cargarOperadoresAdmin();
+                } else {
+                    alert('Error: ' + (data.error || 'No se pudo actualizar'));
+                }
+            } catch (err) {
+                alert('Error de conexión al guardar operador');
             }
-        });
+        };
 
     </script>
 
