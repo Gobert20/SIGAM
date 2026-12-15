@@ -461,6 +461,21 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (method === 'POST' && pathname === '/api/categorias') {
+    try {
+      const body = await parseJsonBody(req);
+      const { codigo, id, nombre, descripcion } = body;
+      const catId = (id || codigo || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+      if (!catId || !nombre) {
+        return sendJson(res, 400, { ok: false, error: 'Código y nombre son obligatorios.' });
+      }
+      await db.prepare('INSERT INTO categorias (id, nombre, descripcion) VALUES (?, ?, ?)').run(catId, nombre.trim(), descripcion || null);
+      return sendJson(res, 201, { ok: true, id: catId, message: 'Tipo de servicio / categoría creado con éxito' });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
   // --- SERVICIOS ---
   if (method === 'GET' && pathname === '/api/servicios') {
     try {
